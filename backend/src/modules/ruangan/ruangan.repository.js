@@ -98,3 +98,61 @@ export async function remove(ruangId) {
 
   return rows[0];
 }
+
+export async function findByIdForUpdate(client, ruangId) {
+  const { rows } = await client.query(
+    `SELECT ruang_id, kode_ruang, nama_ruang, gedung, lantai, kapasitas,
+            fasilitas, status_aktif
+     FROM ruangan
+     WHERE ruang_id = $1
+     FOR SHARE`,
+    [ruangId],
+  );
+
+  return rows[0];
+}
+
+export async function findAvailable({ tanggal, jamMulai, jamSelesai, q, kapasitasMin, fasilitas }) {
+  const params = [tanggal, jamMulai, jamSelesai];
+  const where = [
+    'r.status_aktif = true',
+    `NOT EXISTS (
+       SELECT 1
+       FROM pemesanan p
+       WHERE p.ruang_id = r.ruang_id
+         AND p.tanggal = $1::date
+         AND p.status = 'AKTIF'
+         AND p.jam_mulai < $3::time
+         AND p.jam_selesai > $2::time
+     )`,
+  ];
+
+  if (q) {
+    params.push(`%${q}%`);
+    const index = params.length;
+    where.push(
+      `(r.kode_ruang ILIKE $${index} OR r.nama_ruang ILIKE $${index} OR r.gedung ILIKE $${index})`,
+    );
+  }
+
+  if (kapasitasMin > 0) {
+    params.push(kapasitasMin);
+    where.push(`r.kapasitas >= $${params.length}`);
+  }
+
+  if (fasilitas.length) {
+    params.push(fasilitas);
+    where.push(`r.fasilitas @> $${params.length}::text[]`);
+  }
+
+  const { rows } = await query(
+    `SELECT r.ruang_id, r.kode_ruang, r.nama_ruang, r.gedung, r.lantai,
+            r.kapasitas, r.fasilitas, r.status_aktif
+     FROM ruangan r
+     WHERE ${where.join(' AND ')}
+     ORDER BY r.kode_ruang ASC`,
+    params,
+  );
+
+  return rows;
+}
