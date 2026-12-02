@@ -1,4 +1,9 @@
 import { Router } from 'express';
-const r = Router();
-r.get('/health', (_req, res) => res.json({ status: 'ok' }));
-export default r;
+import authRoutes from '../modules/auth/auth.routes.js';
+
+const router = Router();
+
+router.get('/health', (_req, res) => res.json({ status: 'ok' }));
+router.use('/auth', authRoutes);
+
+export default router;

@@ -1,0 +1,52 @@
+import 'dotenv/config';
+
+if (!process.env.TZ) process.env.TZ = 'Asia/Jakarta';
+
+function required(name) {
+  const value = process.env[name];
+  if (!value || !value.trim()) {
+    throw new Error(
+      `Environment variable ${name} belum diisi. Salin .env.example menjadi .env lalu lengkapi nilainya.`,
+    );
+  }
+  return value.trim();
+}
+
+function parsePort(value) {
+  const port = Number(value || 4000);
+  if (!Number.isInteger(port) || port <= 0 || port > 65535) {
+    throw new Error('PORT harus berupa angka antara 1 dan 65535.');
+  }
+  return port;
+}
+
+const databaseUrl = required('DATABASE_URL');
+try {
+  const parsed = new URL(databaseUrl);
+  if (!['postgres:', 'postgresql:'].includes(parsed.protocol)) {
+    throw new Error('protokol tidak didukung');
+  }
+} catch {
+  throw new Error('DATABASE_URL harus berupa URL PostgreSQL yang valid.');
+}
+
+const jwtSecret = required('JWT_SECRET');
+if (jwtSecret.length < 32) {
+  throw new Error('JWT_SECRET minimal 32 karakter agar token tidak mudah ditebak.');
+}
+
+const frontendUrls = (process.env.FRONTEND_URL || 'http://localhost:5173')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+export const env = Object.freeze({
+  nodeEnv: process.env.NODE_ENV || 'development',
+  port: parsePort(process.env.PORT),
+  databaseUrl,
+  dbSsl: process.env.DB_SSL === 'true',
+  jwtSecret,
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '8h',
+  frontendUrls,
+  bcryptRounds: Number(process.env.BCRYPT_ROUNDS || 10),
+});
