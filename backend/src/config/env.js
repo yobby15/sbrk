@@ -20,6 +20,14 @@ function parsePort(value) {
   return port;
 }
 
+function parsePoolMax(value) {
+  const poolMax = Number(value || 10);
+  if (!Number.isInteger(poolMax) || poolMax < 1 || poolMax > 50) {
+    throw new Error('DB_POOL_MAX harus berupa angka antara 1 dan 50.');
+  }
+  return poolMax;
+}
+
 const databaseUrl = required('DATABASE_URL');
 try {
   const parsed = new URL(databaseUrl);
@@ -45,6 +53,7 @@ export const env = Object.freeze({
   port: parsePort(process.env.PORT),
   databaseUrl,
   dbSsl: process.env.DB_SSL === 'true',
+  dbPoolMax: parsePoolMax(process.env.DB_POOL_MAX),
   jwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '8h',
   frontendUrls,

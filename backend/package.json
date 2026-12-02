@@ -9,6 +9,7 @@
     "start": "node src/server.js",
     "db:migrate": "node db/migrate.js",
     "db:seed": "node db/seed.js",
+    "db:check": "node db/check.js",
     "test": "node --test"
   },
   "keywords": [],

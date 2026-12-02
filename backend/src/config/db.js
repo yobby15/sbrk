@@ -7,6 +7,14 @@ pg.types.setTypeParser(1082, (v) => v);
 export const pool = new pg.Pool({
   connectionString: env.databaseUrl,
   ssl: env.dbSsl ? { rejectUnauthorized: false } : false,
+  max: env.dbPoolMax,
+  idleTimeoutMillis: 30_000,
+  connectionTimeoutMillis: 10_000,
+  application_name: 'sbrk-backend',
+});
+
+pool.on('error', (error) => {
+  console.error('Kesalahan koneksi PostgreSQL:', error.message);
 });
 
 export const query = (text, params) => pool.query(text, params);
