@@ -6,6 +6,8 @@ import * as ruanganRepository from '../ruangan/ruangan.repository.js';
 import { validateRoomListQuery } from '../ruangan/ruangan.validation.js';
 import * as pemesananRepository from './pemesanan.repository.js';
 import {
+  validateBookingId,
+  validateBookingListQuery,
   validateBookingWindow,
   validateCreateBooking,
 } from './pemesanan.validation.js';
@@ -84,5 +86,58 @@ export async function createBooking(body, user) {
       'BOOKING_CODE_UNAVAILABLE',
       'Kode booking gagal dibuat. Silakan coba lagi.',
     );
+  });
+}
+
+export async function listBookings(queryParams, user) {
+  const filters = validateBookingListQuery(queryParams);
+  const rows = await pemesananRepository.findByUser(user.user_id, filters);
+  return rows.map(pemesananRepository.serializeBooking);
+}
+
+export async function getBooking(idParam, user) {
+  const bookingId = validateBookingId(idParam);
+  const row = await pemesananRepository.findByIdForUser(bookingId, user.user_id);
+
+  if (!row) {
+    throw new ApiError(404, 'BOOKING_NOT_FOUND', 'Pemesanan tidak ditemukan.');
+  }
+
+  return pemesananRepository.serializeBooking(row);
+}
+
+export async function cancelBooking(idParam, user) {
+  const bookingId = validateBookingId(idParam);
+
+  return withTransaction(async (client) => {
+    const booking = await pemesananRepository.findForUpdate(client, bookingId);
+
+    if (!booking) {
+      throw new ApiError(404, 'BOOKING_NOT_FOUND', 'Pemesanan tidak ditemukan.');
+    }
+
+    if (booking.user_id !== user.user_id) {
+      throw new ApiError(403, 'FORBIDDEN', 'Anda hanya dapat membatalkan pemesanan sendiri.');
+    }
+
+    if (booking.status !== 'AKTIF') {
+      throw new ApiError(409, 'BOOKING_NOT_ACTIVE', 'Pemesanan ini sudah tidak aktif.');
+    }
+
+    if (booking.sudah_mulai) {
+      throw new ApiError(
+        409,
+        'BOOKING_ALREADY_STARTED',
+        'Pemesanan yang sudah dimulai tidak dapat dibatalkan.',
+      );
+    }
+
+    const cancelled = await pemesananRepository.cancel(client, bookingId);
+
+    return pemesananRepository.serializeBooking({
+      ...booking,
+      ...cancelled,
+      status_tampil: 'DIBATALKAN',
+    });
   });
 }

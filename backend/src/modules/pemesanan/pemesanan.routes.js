@@ -7,6 +7,9 @@ const router = Router();
 
 router.use(authenticate);
 
+router.get('/', asyncHandler(pemesananController.list));
 router.post('/', asyncHandler(pemesananController.create));
+router.patch('/:id/batal', asyncHandler(pemesananController.cancel));
+router.get('/:id', asyncHandler(pemesananController.detail));
 
 export default router;

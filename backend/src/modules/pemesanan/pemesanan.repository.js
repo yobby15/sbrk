@@ -1,4 +1,19 @@
+import { query } from '../../config/db.js';
 import { formatTime } from '../../utils/time.js';
+
+const BOOKING_SELECT = `
+  SELECT p.booking_id, p.kode_booking, p.user_id, p.ruang_id,
+         r.kode_ruang, r.nama_ruang, r.gedung, r.lantai,
+         p.tanggal, p.jam_mulai, p.jam_selesai, p.keperluan,
+         p.status, p.created_at, p.cancelled_at,
+         CASE
+           WHEN p.status = 'DIBATALKAN' THEN 'DIBATALKAN'
+           WHEN (p.tanggal + p.jam_selesai) < (now() AT TIME ZONE 'Asia/Jakarta') THEN 'SELESAI'
+           ELSE 'AKTIF'
+         END AS status_tampil
+  FROM pemesanan p
+  JOIN ruangan r ON r.ruang_id = p.ruang_id
+`;
 
 export function serializeBooking(row) {
   if (!row) return null;
@@ -59,6 +74,83 @@ export async function insert(client, booking) {
       booking.jam_selesai,
       booking.keperluan,
     ],
+  );
+
+  return rows[0];
+}
+
+export async function findByUser(userId, { status, dari, sampai }) {
+  const params = [userId];
+  const where = ['p.user_id = $1'];
+
+  if (status === 'dibatalkan') {
+    where.push("p.status = 'DIBATALKAN'");
+  } else if (status === 'aktif') {
+    where.push(
+      "p.status = 'AKTIF' AND (p.tanggal + p.jam_selesai) >= (now() AT TIME ZONE 'Asia/Jakarta')",
+    );
+  } else if (status === 'selesai') {
+    where.push(
+      "p.status = 'AKTIF' AND (p.tanggal + p.jam_selesai) < (now() AT TIME ZONE 'Asia/Jakarta')",
+    );
+  }
+
+  if (dari) {
+    params.push(dari);
+    where.push(`p.tanggal >= $${params.length}::date`);
+  }
+
+  if (sampai) {
+    params.push(sampai);
+    where.push(`p.tanggal <= $${params.length}::date`);
+  }
+
+  const { rows } = await query(
+    `${BOOKING_SELECT}
+     WHERE ${where.join(' AND ')}
+     ORDER BY p.tanggal DESC, p.jam_mulai DESC, p.booking_id DESC`,
+    params,
+  );
+
+  return rows;
+}
+
+export async function findByIdForUser(bookingId, userId) {
+  const { rows } = await query(
+    `${BOOKING_SELECT}
+     WHERE p.booking_id = $1
+       AND p.user_id = $2`,
+    [bookingId, userId],
+  );
+
+  return rows[0];
+}
+
+export async function findForUpdate(client, bookingId) {
+  const { rows } = await client.query(
+    `SELECT p.booking_id, p.kode_booking, p.user_id, p.ruang_id,
+            r.kode_ruang, r.nama_ruang, r.gedung, r.lantai,
+            p.tanggal, p.jam_mulai, p.jam_selesai, p.keperluan,
+            p.status, p.created_at, p.cancelled_at,
+            ((p.tanggal + p.jam_mulai) <= (now() AT TIME ZONE 'Asia/Jakarta')) AS sudah_mulai
+     FROM pemesanan p
+     JOIN ruangan r ON r.ruang_id = p.ruang_id
+     WHERE p.booking_id = $1
+     FOR UPDATE OF p`,
+    [bookingId],
+  );
+
+  return rows[0];
+}
+
+export async function cancel(client, bookingId) {
+  const { rows } = await client.query(
+    `UPDATE pemesanan
+     SET status = 'DIBATALKAN', cancelled_at = now()
+     WHERE booking_id = $1
+       AND status = 'AKTIF'
+     RETURNING booking_id, status, cancelled_at`,
+    [bookingId],
   );
 
   return rows[0];

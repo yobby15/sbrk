@@ -90,17 +90,26 @@ sebagai hash bcrypt.
 | POST | `/api/auth/logout` | Login |
 | GET | `/api/auth/me` | Login |
 | GET | `/api/ruangan` | Login |
+| GET | `/api/ruangan/tersedia` | Login |
 | GET | `/api/ruangan/:id` | Login |
 | POST | `/api/ruangan` | ADMIN |
 | PATCH | `/api/ruangan/:id` | ADMIN |
 | DELETE | `/api/ruangan/:id` | ADMIN |
+| GET | `/api/pemesanan` | Login |
+| GET | `/api/pemesanan/:id` | Pemilik |
+| POST | `/api/pemesanan` | Login |
+| PATCH | `/api/pemesanan/:id/batal` | Pemilik |
 
 Filter katalog:
 
 ```text
 GET /api/ruangan?q=gkb&kapasitas_min=30&fasilitas=AC,Proyektor
 GET /api/ruangan?termasuk_nonaktif=true   # hanya ADMIN
+GET /api/ruangan/tersedia?tanggal=2026-12-03&jam_mulai=08:00&jam_selesai=10:00
+GET /api/pemesanan?status=aktif&dari=2026-12-01&sampai=2026-12-31
 ```
+
+Nilai `status` riwayat: `semua`, `aktif`, `selesai`, `dibatalkan`.
 
 ## Troubleshooting Supabase
 
