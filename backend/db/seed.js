@@ -17,6 +17,73 @@ const accounts = [
   },
 ];
 
+const rooms = [
+  {
+    kode_ruang: 'GKB-101',
+    nama_ruang: 'Ruang Kuliah 101',
+    gedung: 'GKB',
+    lantai: '1',
+    kapasitas: 40,
+    fasilitas: ['AC', 'Proyektor', 'Papan Tulis'],
+  },
+  {
+    kode_ruang: 'GKB-102',
+    nama_ruang: 'Ruang Kuliah 102',
+    gedung: 'GKB',
+    lantai: '1',
+    kapasitas: 40,
+    fasilitas: ['AC', 'Proyektor', 'Papan Tulis'],
+  },
+  {
+    kode_ruang: 'GKB-201',
+    nama_ruang: 'Ruang Kuliah 201',
+    gedung: 'GKB',
+    lantai: '2',
+    kapasitas: 30,
+    fasilitas: ['AC', 'Papan Tulis'],
+  },
+  {
+    kode_ruang: 'GKB-202',
+    nama_ruang: 'Ruang Kuliah 202',
+    gedung: 'GKB',
+    lantai: '2',
+    kapasitas: 30,
+    fasilitas: ['AC', 'Proyektor'],
+  },
+  {
+    kode_ruang: 'LAB-TI-1',
+    nama_ruang: 'Laboratorium Teknik Informatika 1',
+    gedung: 'Gedung Laboratorium',
+    lantai: '3',
+    kapasitas: 25,
+    fasilitas: ['AC', 'Proyektor', 'Stopkontak', 'Papan Tulis'],
+  },
+  {
+    kode_ruang: 'LAB-TI-2',
+    nama_ruang: 'Laboratorium Teknik Informatika 2',
+    gedung: 'Gedung Laboratorium',
+    lantai: '3',
+    kapasitas: 25,
+    fasilitas: ['AC', 'Proyektor', 'Stopkontak'],
+  },
+  {
+    kode_ruang: 'AUD-1',
+    nama_ruang: 'Auditorium Lantai 1',
+    gedung: 'Gedung Serbaguna',
+    lantai: '1',
+    kapasitas: 120,
+    fasilitas: ['AC', 'Proyektor', 'Sound System'],
+  },
+  {
+    kode_ruang: 'RAPAT-1',
+    nama_ruang: 'Ruang Rapat Fakultas',
+    gedung: 'Gedung Dekanat',
+    lantai: '2',
+    kapasitas: 16,
+    fasilitas: ['AC', 'TV', 'Papan Tulis'],
+  },
+];
+
 async function seed() {
   const client = await pool.connect();
 
@@ -33,6 +100,25 @@ async function seed() {
       );
 
       console.log(`${rowCount ? 'dibuat ' : 'dilewati'} akun ${account.username} (${account.peran})`);
+    }
+
+    for (const room of rooms) {
+      const { rowCount } = await client.query(
+        `INSERT INTO ruangan
+           (kode_ruang, nama_ruang, gedung, lantai, kapasitas, fasilitas)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (kode_ruang) DO NOTHING`,
+        [
+          room.kode_ruang,
+          room.nama_ruang,
+          room.gedung,
+          room.lantai,
+          room.kapasitas,
+          room.fasilitas,
+        ],
+      );
+
+      console.log(`${rowCount ? 'dibuat ' : 'dilewati'} ruangan ${room.kode_ruang}`);
     }
 
     await client.query('COMMIT');
