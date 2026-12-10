@@ -1,4 +1,4 @@
-import { query } from '../config/db.js';
+import { auth as authRepository } from '../config/repositories.js';
 import { ApiError } from '../utils/ApiError.js';
 import { verifyAccessToken } from '../utils/token.js';
 
@@ -27,13 +27,7 @@ export async function authenticate(req, _res, next) {
       throw unauthorized();
     }
 
-    const { rows } = await query(
-      `SELECT user_id, username, nama, peran, token_version
-       FROM pengguna
-       WHERE user_id = $1`,
-      [userId],
-    );
-    const user = rows[0];
+    const user = await authRepository.findById(userId);
 
     if (!user || user.token_version !== payload.tv) {
       throw unauthorized();

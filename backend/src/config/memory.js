@@ -1,0 +1,203 @@
+import { isTimeOverlap } from '../modules/pemesanan/bentrok.js';
+import { hashPassword } from '../utils/password.js';
+import { dateTimeInJakarta, timeToMinutes } from '../utils/time.js';
+import { accounts, rooms } from './seedData.js';
+
+const users = [];
+for (const { username, password, nama, peran } of accounts) {
+  if (users.some((user) => user.username === username)) continue;
+  users.push({
+    user_id: users.length + 1,
+    username,
+    nama,
+    peran,
+    token_version: 0,
+    password_hash: await hashPassword(password),
+  });
+}
+
+const seededAt = new Date();
+const storedRooms = new Map(rooms.map((room, index) => [
+  index + 1,
+  {
+    ...room,
+    ruang_id: index + 1,
+    status_aktif: true,
+    created_at: seededAt,
+    updated_at: seededAt,
+  },
+]));
+const bookings = new Map();
+let nextRoomId = storedRooms.size + 1;
+let nextBookingId = 1;
+
+// Room writes and booking transactions share a queue so their checks and writes
+// cannot interleave, even when the service awaits several repository calls.
+let pendingWrite = Promise.resolve();
+function serializeWrite(operation) {
+  const result = pendingWrite.then(operation);
+  pendingWrite = result.catch(() => {});
+  return result;
+}
+
+export const auth = {
+  findByUsername(username) {
+    const user = users.find((entry) => entry.username === username);
+    return user && { ...user };
+  },
+  findById(userId) {
+    const user = users.find((entry) => entry.user_id === userId);
+    if (!user) return undefined;
+
+    const { user_id, username, nama, peran, token_version } = user;
+    return { user_id, username, nama, peran, token_version };
+  },
+  invalidateTokens(userId) {
+    const user = users.find((entry) => entry.user_id === userId);
+    if (!user) return false;
+
+    user.token_version += 1;
+    return true;
+  },
+};
+
+function findConflict({ ruang_id, tanggal, jam_mulai, jam_selesai }) {
+  return [...bookings.values()].find((booking) =>
+    booking.ruang_id === ruang_id &&
+    booking.tanggal === tanggal &&
+    booking.status === 'AKTIF' &&
+    isTimeOverlap(booking, { jam_mulai, jam_selesai }),
+  );
+}
+
+function findRooms({ q, kapasitasMin, fasilitas, termasukNonaktif = false }) {
+  const search = q.toLowerCase();
+  return [...storedRooms.values()]
+    .filter((room) =>
+      (termasukNonaktif || room.status_aktif) &&
+      [room.kode_ruang, room.nama_ruang, room.gedung]
+        .some((value) => value.toLowerCase().includes(search)) &&
+      room.kapasitas >= kapasitasMin &&
+      fasilitas.every((item) => room.fasilitas.includes(item)),
+    )
+    .sort((a, b) => a.kode_ruang.localeCompare(b.kode_ruang));
+}
+
+function checkRoomCode(code, ruangId) {
+  if ([...storedRooms.values()].some((room) => room.kode_ruang === code && room.ruang_id !== ruangId)) {
+    // Use the same constraint codes handled by the room service in PostgreSQL mode.
+    throw Object.assign(new Error('Kode ruangan sudah digunakan.'), { code: '23505' });
+  }
+}
+
+export const ruangan = {
+  findAll: findRooms,
+  findById: (ruangId) => storedRooms.get(ruangId),
+  create(input) {
+    return serializeWrite(() => {
+      checkRoomCode(input.kode_ruang);
+      const now = new Date();
+      const room = { ...input, ruang_id: nextRoomId++, created_at: now, updated_at: now };
+      storedRooms.set(room.ruang_id, room);
+      return room;
+    });
+  },
+  update(ruangId, changes) {
+    return serializeWrite(() => {
+      const current = storedRooms.get(ruangId);
+      if (!current) return undefined;
+
+      const room = { ...current, ...changes, updated_at: new Date() };
+      checkRoomCode(room.kode_ruang, ruangId);
+      storedRooms.set(ruangId, room);
+      return room;
+    });
+  },
+  remove(ruangId) {
+    return serializeWrite(() => {
+      if ([...bookings.values()].some((booking) => booking.ruang_id === ruangId)) {
+        throw Object.assign(new Error('Ruangan memiliki riwayat pemesanan.'), { code: '23503' });
+      }
+      return storedRooms.delete(ruangId) ? { ruang_id: ruangId } : undefined;
+    });
+  },
+  findByIdForUpdate: (_transaction, ruangId) => storedRooms.get(ruangId),
+  findAvailable({ tanggal, jamMulai, jamSelesai, q, kapasitasMin, fasilitas }) {
+    return findRooms({ q, kapasitasMin, fasilitas })
+      .filter((room) => !findConflict({
+        ruang_id: room.ruang_id,
+        tanggal,
+        jam_mulai: jamMulai,
+        jam_selesai: jamSelesai,
+      }))
+      .map(({ created_at, updated_at, ...room }) => room);
+  },
+};
+
+function bookingDetails(booking, now = new Date()) {
+  const { kode_ruang, nama_ruang, gedung, lantai } = storedRooms.get(booking.ruang_id);
+  let statusTampil = booking.status;
+  if (booking.status === 'AKTIF' && dateTimeInJakarta(booking.tanggal, booking.jam_selesai) < now) {
+    statusTampil = 'SELESAI';
+  }
+  return { ...booking, kode_ruang, nama_ruang, gedung, lantai, status_tampil: statusTampil };
+}
+
+export const pemesanan = {
+  withTransaction: serializeWrite,
+  lockRoomDate() {
+    // The write queue already holds exclusive access.
+  },
+  findConflict: (_transaction, input) => findConflict(input),
+  insert(_transaction, input) {
+    if ([...bookings.values()].some((booking) => booking.kode_booking === input.kode_booking)) {
+      return undefined;
+    }
+    const booking = {
+      ...input,
+      booking_id: nextBookingId++,
+      status: 'AKTIF',
+      created_at: new Date(),
+      cancelled_at: null,
+    };
+    bookings.set(booking.booking_id, booking);
+    return booking;
+  },
+  findByUser(userId, { status, dari, sampai }) {
+    const now = new Date();
+    return [...bookings.values()]
+      .filter((booking) =>
+        booking.user_id === userId &&
+        (!dari || booking.tanggal >= dari) &&
+        (!sampai || booking.tanggal <= sampai),
+      )
+      .map((booking) => bookingDetails(booking, now))
+      .filter((booking) => status === 'semua' || booking.status_tampil.toLowerCase() === status)
+      .sort((a, b) =>
+        b.tanggal.localeCompare(a.tanggal) ||
+        timeToMinutes(b.jam_mulai) - timeToMinutes(a.jam_mulai) ||
+        b.booking_id - a.booking_id,
+      );
+  },
+  findByIdForUser(bookingId, userId) {
+    const booking = bookings.get(bookingId);
+    return booking?.user_id === userId ? bookingDetails(booking) : undefined;
+  },
+  findForUpdate(_transaction, bookingId) {
+    const booking = bookings.get(bookingId);
+    if (!booking) return undefined;
+
+    return {
+      ...bookingDetails(booking),
+      sudah_mulai: dateTimeInJakarta(booking.tanggal, booking.jam_mulai) <= new Date(),
+    };
+  },
+  cancel(_transaction, bookingId) {
+    const booking = bookings.get(bookingId);
+    if (booking?.status !== 'AKTIF') return undefined;
+
+    const changes = { booking_id: bookingId, status: 'DIBATALKAN', cancelled_at: new Date() };
+    bookings.set(bookingId, { ...booking, ...changes });
+    return changes;
+  },
+};

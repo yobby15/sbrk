@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { randomBytes } from 'node:crypto';
 
 if (!process.env.TZ) process.env.TZ = 'Asia/Jakarta';
 
@@ -28,17 +29,26 @@ function parsePoolMax(value) {
   return poolMax;
 }
 
-const databaseUrl = required('DATABASE_URL');
-try {
-  const parsed = new URL(databaseUrl);
-  if (!['postgres:', 'postgresql:'].includes(parsed.protocol)) {
-    throw new Error('protokol tidak didukung');
+function readDatabaseUrl() {
+  const value = required('DATABASE_URL');
+  try {
+    const parsed = new URL(value);
+    if (!['postgres:', 'postgresql:'].includes(parsed.protocol)) {
+      throw new Error('protokol tidak didukung');
+    }
+  } catch {
+    throw new Error('DATABASE_URL harus berupa URL PostgreSQL yang valid.');
   }
-} catch {
-  throw new Error('DATABASE_URL harus berupa URL PostgreSQL yang valid.');
+  return value;
 }
 
-const jwtSecret = required('JWT_SECRET');
+const dummy = process.argv.includes('--dummy');
+if (dummy && process.env.NODE_ENV === 'production') {
+  throw new Error('Mode dummy hanya tersedia untuk pengembangan.');
+}
+
+const databaseUrl = dummy ? undefined : readDatabaseUrl();
+const jwtSecret = dummy ? randomBytes(32).toString('hex') : required('JWT_SECRET');
 if (jwtSecret.length < 32) {
   throw new Error('JWT_SECRET minimal 32 karakter agar token tidak mudah ditebak.');
 }
@@ -50,10 +60,11 @@ const frontendUrls = (process.env.FRONTEND_URL || 'http://localhost:5173')
 
 export const env = Object.freeze({
   nodeEnv: process.env.NODE_ENV || 'development',
+  dummy,
   port: parsePort(process.env.PORT),
   databaseUrl,
   dbSsl: process.env.DB_SSL === 'true',
-  dbPoolMax: parsePoolMax(process.env.DB_POOL_MAX),
+  dbPoolMax: dummy ? undefined : parsePoolMax(process.env.DB_POOL_MAX),
   jwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '8h',
   frontendUrls,

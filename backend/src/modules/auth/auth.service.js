@@ -1,4 +1,4 @@
-import { query } from '../../config/db.js';
+import { auth as authRepository } from '../../config/repositories.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { verifyPassword } from '../../utils/password.js';
 import { createAccessToken } from '../../utils/token.js';
@@ -16,13 +16,7 @@ export function toPublicUser(user) {
 }
 
 export async function login({ username, password }) {
-  const { rows } = await query(
-    `SELECT user_id, username, password_hash, nama, peran, token_version
-     FROM pengguna
-     WHERE username = $1`,
-    [username],
-  );
-  const user = rows[0];
+  const user = await authRepository.findByUsername(username);
 
   // Tetap jalankan bcrypt.compare agar waktu respons tidak membocorkan
   // apakah username terdaftar atau tidak.
@@ -42,27 +36,17 @@ export async function login({ username, password }) {
 }
 
 export async function logout(userId) {
-  const { rowCount } = await query(
-    'UPDATE pengguna SET token_version = token_version + 1 WHERE user_id = $1',
-    [userId],
-  );
-
-  if (!rowCount) {
+  if (!(await authRepository.invalidateTokens(userId))) {
     throw new ApiError(401, 'UNAUTHORIZED', 'Sesi tidak valid atau sudah berakhir.');
   }
 }
 
 export async function getProfile(userId) {
-  const { rows } = await query(
-    `SELECT user_id, username, nama, peran
-     FROM pengguna
-     WHERE user_id = $1`,
-    [userId],
-  );
+  const user = await authRepository.findById(userId);
 
-  if (!rows[0]) {
+  if (!user) {
     throw new ApiError(401, 'UNAUTHORIZED', 'Sesi tidak valid atau sudah berakhir.');
   }
 
-  return toPublicUser(rows[0]);
+  return toPublicUser(user);
 }

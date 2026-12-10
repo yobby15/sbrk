@@ -1,5 +1,7 @@
 import { query } from '../../config/db.js';
-import { formatTime } from '../../utils/time.js';
+import { dateKey } from '../../utils/time.js';
+
+export { withTransaction } from '../../config/db.js';
 
 const BOOKING_SELECT = `
   SELECT p.booking_id, p.kode_booking, p.user_id, p.ruang_id,
@@ -15,30 +17,9 @@ const BOOKING_SELECT = `
   JOIN ruangan r ON r.ruang_id = p.ruang_id
 `;
 
-export function serializeBooking(row) {
-  if (!row) return null;
-
-  const statusTampil =
-    row.status_tampil ??
-    (row.status === 'DIBATALKAN' ? 'DIBATALKAN' : 'AKTIF');
-
-  return {
-    booking_id: row.booking_id,
-    kode_booking: row.kode_booking,
-    ruang_id: row.ruang_id,
-    kode_ruang: row.kode_ruang,
-    nama_ruang: row.nama_ruang,
-    gedung: row.gedung,
-    lantai: row.lantai,
-    tanggal: row.tanggal,
-    jam_mulai: formatTime(row.jam_mulai),
-    jam_selesai: formatTime(row.jam_selesai),
-    keperluan: row.keperluan,
-    status: row.status,
-    status_tampil: statusTampil,
-    created_at: row.created_at,
-    cancelled_at: row.cancelled_at,
-  };
+export async function lockRoomDate(client, ruangId, tanggal) {
+  // Menyerialkan request pada ruang dan tanggal yang sama.
+  await client.query('SELECT pg_advisory_xact_lock($1::int, $2::int)', [ruangId, dateKey(tanggal)]);
 }
 
 export async function findConflict(client, { ruang_id, tanggal, jam_mulai, jam_selesai }) {
