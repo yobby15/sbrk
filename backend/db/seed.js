@@ -1,94 +1,6 @@
-import bcrypt from 'bcryptjs';
-import { env } from '../src/config/env.js';
 import { pool } from '../src/config/db.js';
-
-const accounts = [
-  {
-    username: process.env.SEED_ADMIN_USERNAME || 'admin_tu',
-    password: process.env.SEED_ADMIN_PASSWORD || 'Admin#12345',
-    nama: 'Admin Bagian Tata Usaha',
-    peran: 'ADMIN',
-  },
-  {
-    username: process.env.SEED_USER_USERNAME || 'sairi_mhs',
-    password: process.env.SEED_USER_PASSWORD || 'Mahasiswa#12345',
-    nama: 'Muhammad Gus Sairi',
-    peran: 'USER',
-  },
-  {
-    username: process.env.SEED_USER_2_USERNAME || 'husaini_mhs',
-    password: process.env.SEED_USER_2_PASSWORD || 'Mahasiswa#12345',
-    nama: 'Muhammad Husaini Rahmatulloh',
-    peran: 'USER',
-  },
-];
-
-const rooms = [
-  {
-    kode_ruang: 'GKB-101',
-    nama_ruang: 'Ruang Kuliah 101',
-    gedung: 'GKB',
-    lantai: 'Lantai 1',
-    kapasitas: 40,
-    fasilitas: ['AC', 'Proyektor', 'Papan Tulis'],
-  },
-  {
-    kode_ruang: 'GKB-102',
-    nama_ruang: 'Ruang Kuliah 102',
-    gedung: 'GKB',
-    lantai: 'Lantai 1',
-    kapasitas: 40,
-    fasilitas: ['AC', 'Proyektor', 'Papan Tulis'],
-  },
-  {
-    kode_ruang: 'GKB-201',
-    nama_ruang: 'Ruang Kuliah 201',
-    gedung: 'GKB',
-    lantai: 'Lantai 2',
-    kapasitas: 30,
-    fasilitas: ['AC', 'Papan Tulis'],
-  },
-  {
-    kode_ruang: 'GKB-202',
-    nama_ruang: 'Ruang Kuliah 202',
-    gedung: 'GKB',
-    lantai: 'Lantai 2',
-    kapasitas: 30,
-    fasilitas: ['AC', 'Proyektor'],
-  },
-  {
-    kode_ruang: 'LAB-TI-1',
-    nama_ruang: 'Laboratorium Teknik Informatika 1',
-    gedung: 'Gedung Laboratorium',
-    lantai: 'Lantai 3',
-    kapasitas: 25,
-    fasilitas: ['AC', 'Proyektor', 'Stopkontak', 'Papan Tulis'],
-  },
-  {
-    kode_ruang: 'LAB-TI-2',
-    nama_ruang: 'Laboratorium Teknik Informatika 2',
-    gedung: 'Gedung Laboratorium',
-    lantai: 'Lantai 3',
-    kapasitas: 25,
-    fasilitas: ['AC', 'Proyektor', 'Stopkontak'],
-  },
-  {
-    kode_ruang: 'AUD-1',
-    nama_ruang: 'Auditorium',
-    gedung: 'Gedung Serbaguna',
-    lantai: 'Lantai 1',
-    kapasitas: 120,
-    fasilitas: ['AC', 'Proyektor', 'Sound System'],
-  },
-  {
-    kode_ruang: 'RAPAT-1',
-    nama_ruang: 'Ruang Rapat Fakultas',
-    gedung: 'Gedung Dekanat',
-    lantai: 'Lantai 2',
-    kapasitas: 16,
-    fasilitas: ['AC', 'TV', 'Papan Tulis'],
-  },
-];
+import { accounts, rooms } from '../src/config/seedData.js';
+import { hashPassword } from '../src/utils/password.js';
 
 async function seed() {
   const client = await pool.connect();
@@ -97,7 +9,7 @@ async function seed() {
     await client.query('BEGIN');
 
     for (const account of accounts) {
-      const passwordHash = await bcrypt.hash(account.password, env.bcryptRounds);
+      const passwordHash = await hashPassword(account.password);
       const { rowCount } = await client.query(
         `INSERT INTO pengguna (username, password_hash, nama, peran)
          VALUES ($1, $2, $3, $4)
@@ -128,8 +40,8 @@ async function seed() {
     }
 
     // Contoh DML dari dokumen DBeaver, ditulis ulang untuk PostgreSQL.
-    // Relasi dicari lewat kode/username, bukan mengandalkan ID seed tertentu.
-    await client.query(`
+    // Relasi dicari lewat kode/username agar tidak bergantung pada nilai ID.
+    const { rowCount: bookingCount } = await client.query(`
       INSERT INTO pemesanan
         (kode_booking, user_id, ruang_id, tanggal, jam_mulai, jam_selesai, keperluan, status, created_at)
       SELECT v.kode_booking, u.user_id, r.ruang_id, v.tanggal::date,
@@ -144,6 +56,7 @@ async function seed() {
       JOIN ruangan r ON r.kode_ruang = v.kode_ruang
       ON CONFLICT (kode_booking) DO NOTHING
     `);
+    console.log(`${bookingCount ? 'dibuat ' : 'dilewati '} ${bookingCount} booking contoh`);
 
     await client.query('COMMIT');
   } catch (error) {

@@ -13,6 +13,52 @@ REST API Sistem Booking Ruang Kelas Mandiri (SBRK) — Node.js, Express, Postgre
 > (`pengguna` + `password_hash`) sesuai SKPL v0.2. Jangan memakai Supabase Auth atau
 > menyimpan `service_role` key di frontend.
 
+## Menjalankan tanpa database (mode dummy)
+
+Dari direktori `backend`, jalankan:
+
+```bash
+npm install
+npm run dev:dummy
+```
+
+API tetap berjalan di `http://localhost:4000` (atau sesuai `PORT`) dengan endpoint
+yang sama. Mode ini langsung memuat akun uji dan katalog ruangan. Login, pengelolaan
+ruangan, serta pembuatan dan pembatalan pemesanan bisa diuji tanpa `.env`, Supabase,
+migrasi, atau seeding manual.
+
+Data yang diubah dan sesi login akan hilang saat server restart. Gunakan `npm run dev`
+setelah PostgreSQL tersedia dan langkah setup di bawah selesai.
+
+### Tes API dari terminal
+
+Biarkan `npm run dev:dummy` tetap berjalan, lalu buka terminal kedua. Cek server:
+
+```bash
+curl -fsS http://localhost:4000/api/health
+```
+
+Jika server berjalan, responsnya `{"status":"ok"}`. Di terminal yang sama, login
+dengan akun mahasiswa dummy dan simpan token dari `data.token`:
+
+```bash
+TOKEN=$(curl -fsS http://localhost:4000/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"23051204126","password":"Mahasiswa#12345"}' \
+  | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).data.token')
+```
+
+Gunakan token untuk mengambil katalog ruangan:
+
+```bash
+curl -fsS http://localhost:4000/api/ruangan \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+Pakai header `Authorization` yang sama untuk endpoint lain yang membutuhkan login,
+misalnya `/api/auth/me` atau `/api/pemesanan`. Tanpa header ini, API mengembalikan
+`401 UNAUTHORIZED`. Jika port berbeda, sesuaikan URL pada semua perintah.
+
 ## Setup Supabase
 
 1. Buat project di [Supabase](https://supabase.com).
@@ -71,15 +117,15 @@ npm run db:check # cek koneksi + status migrasi
 
 ## Akun Uji
 
-Dibuat oleh `npm run db:seed`:
+Tersedia otomatis pada mode dummy atau dibuat oleh `npm run db:seed` pada mode PostgreSQL:
 
 | Username | Password | Peran |
 |---|---|---|
 | `admin` | `Admin#12345` | ADMIN |
 | `23051204126` | `Mahasiswa#12345` | USER |
 
-Ubah password seed melalui environment sebelum menjalankan seeder. Password disimpan
-sebagai hash bcrypt.
+Kredensial bisa diubah melalui variabel `SEED_*` sebelum memulai server dummy
+atau menjalankan seeder. Password disimpan sebagai hash bcrypt.
 
 ## Endpoint
 

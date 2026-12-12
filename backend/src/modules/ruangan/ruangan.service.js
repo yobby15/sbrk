@@ -1,5 +1,5 @@
 import { ApiError } from '../../utils/ApiError.js';
-import * as ruanganRepository from './ruangan.repository.js';
+import { ruangan as ruanganRepository } from '../../config/repositories.js';
 import {
   validateCreateRoom,
   validateRoomId,
@@ -56,14 +56,10 @@ export async function createRoom(body) {
 export async function updateRoom(idParam, body) {
   const ruangId = validateRoomId(idParam);
   const changes = validateUpdateRoom(body);
-  const current = await ruanganRepository.findById(ruangId);
-
-  if (!current) {
-    throw roomNotFound();
-  }
-
   try {
-    return await ruanganRepository.update(ruangId, changes);
+    const room = await ruanganRepository.update(ruangId, changes);
+    if (!room) throw roomNotFound();
+    return room;
   } catch (error) {
     if (isUniqueViolation(error)) {
       throw new ApiError(409, 'KODE_RUANG_DUPLIKAT', 'Kode ruangan sudah digunakan.');
@@ -74,14 +70,9 @@ export async function updateRoom(idParam, body) {
 
 export async function deleteRoom(idParam) {
   const ruangId = validateRoomId(idParam);
-  const current = await ruanganRepository.findById(ruangId);
-
-  if (!current) {
-    throw roomNotFound();
-  }
-
   try {
-    await ruanganRepository.remove(ruangId);
+    const room = await ruanganRepository.remove(ruangId);
+    if (!room) throw roomNotFound();
     return { ruang_id: ruangId, dihapus: true };
   } catch (error) {
     if (isForeignKeyViolation(error)) {

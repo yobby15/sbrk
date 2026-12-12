@@ -1,16 +1,37 @@
-import { withTransaction } from '../../config/db.js';
+import {
+  pemesanan as pemesananRepository,
+  ruangan as ruanganRepository,
+} from '../../config/repositories.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { generateBookingCode } from '../../utils/bookingCode.js';
-import { dateKey } from '../../utils/time.js';
-import * as ruanganRepository from '../ruangan/ruangan.repository.js';
+import { formatTime } from '../../utils/time.js';
 import { validateRoomListQuery } from '../ruangan/ruangan.validation.js';
-import * as pemesananRepository from './pemesanan.repository.js';
 import {
   validateBookingId,
   validateBookingListQuery,
   validateBookingWindow,
   validateCreateBooking,
 } from './pemesanan.validation.js';
+
+function serializeBooking(row) {
+  return {
+    booking_id: row.booking_id,
+    kode_booking: row.kode_booking,
+    ruang_id: row.ruang_id,
+    kode_ruang: row.kode_ruang,
+    nama_ruang: row.nama_ruang,
+    gedung: row.gedung,
+    lantai: row.lantai,
+    tanggal: row.tanggal,
+    jam_mulai: formatTime(row.jam_mulai),
+    jam_selesai: formatTime(row.jam_selesai),
+    keperluan: row.keperluan,
+    status: row.status,
+    status_tampil: row.status_tampil,
+    created_at: row.created_at,
+    cancelled_at: row.cancelled_at,
+  };
+}
 
 export async function findAvailableRooms(queryParams) {
   const window = validateBookingWindow(queryParams);
@@ -39,12 +60,8 @@ export async function findAvailableRooms(queryParams) {
 export async function createBooking(body, user) {
   const input = validateCreateBooking(body);
 
-  return withTransaction(async (client) => {
-    // Menyerialkan request pada ruang dan tanggal yang sama.
-    await client.query('SELECT pg_advisory_xact_lock($1::int, $2::int)', [
-      input.ruang_id,
-      dateKey(input.tanggal),
-    ]);
+  return pemesananRepository.withTransaction(async (client) => {
+    await pemesananRepository.lockRoomDate(client, input.ruang_id, input.tanggal);
 
     const room = await ruanganRepository.findByIdForUpdate(client, input.ruang_id);
     if (!room) {
@@ -73,9 +90,9 @@ export async function createBooking(body, user) {
       });
 
       if (created) {
-        return pemesananRepository.serializeBooking({
-          ...created,
+        return serializeBooking({
           ...room,
+          ...created,
           status_tampil: 'AKTIF',
         });
       }
@@ -92,7 +109,7 @@ export async function createBooking(body, user) {
 export async function listBookings(queryParams, user) {
   const filters = validateBookingListQuery(queryParams);
   const rows = await pemesananRepository.findByUser(user.user_id, filters);
-  return rows.map(pemesananRepository.serializeBooking);
+  return rows.map(serializeBooking);
 }
 
 export async function getBooking(idParam, user) {
@@ -103,13 +120,13 @@ export async function getBooking(idParam, user) {
     throw new ApiError(404, 'BOOKING_NOT_FOUND', 'Pemesanan tidak ditemukan.');
   }
 
-  return pemesananRepository.serializeBooking(row);
+  return serializeBooking(row);
 }
 
 export async function cancelBooking(idParam, user) {
   const bookingId = validateBookingId(idParam);
 
-  return withTransaction(async (client) => {
+  return pemesananRepository.withTransaction(async (client) => {
     const booking = await pemesananRepository.findForUpdate(client, bookingId);
 
     if (!booking) {
@@ -134,7 +151,7 @@ export async function cancelBooking(idParam, user) {
 
     const cancelled = await pemesananRepository.cancel(client, bookingId);
 
-    return pemesananRepository.serializeBooking({
+    return serializeBooking({
       ...booking,
       ...cancelled,
       status_tampil: 'DIBATALKAN',
