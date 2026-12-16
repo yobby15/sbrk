@@ -34,21 +34,48 @@ function loginUsername(source, errors) {
   return username;
 }
 
-export function validateLogin(body) {
-  const source = asObject(body);
-  const errors = [];
-  const username = loginUsername(source, errors);
-  const password = typeof source.password === 'string' ? source.password : '';
-
+function parsePassword(value, errors) {
+  const password = typeof value === 'string' ? value : '';
   if (!password) {
     errors.push({ field: 'password', message: 'Password wajib diisi.' });
   } else if (password.length < 6 || password.length > 72) {
     errors.push({ field: 'password', message: 'Password harus 6-72 karakter.' });
   }
+  return password;
+}
+
+export function validateLogin(body) {
+  const source = asObject(body);
+  const errors = [];
+  const username = loginUsername(source, errors);
+  const password = parsePassword(source.password, errors);
 
   if (errors.length) {
     throw new ApiError(400, 'VALIDATION_ERROR', 'Data login tidak valid.', errors);
   }
 
   return { username, password };
+}
+
+export function validateRegistration(body) {
+  const source = asObject(body);
+  const errors = [];
+  const username = parseNim(source.nim, errors);
+  const password = parsePassword(source.password, errors);
+  const nama = typeof source.nama === 'string' ? source.nama.trim() : '';
+
+  // bcrypt hanya memakai 72 byte pertama, termasuk untuk teks multibyte.
+  if (password.length <= 72 && Buffer.byteLength(password) > 72) {
+    errors.push({ field: 'password', message: 'Password maksimal 72 byte.' });
+  }
+  if (!nama || nama.length > 100) {
+    errors.push({ field: 'nama', message: 'Nama harus 1-100 karakter.' });
+  }
+  if (source.peran !== undefined && source.peran !== 'USER') {
+    errors.push({ field: 'peran', message: 'Akun mahasiswa hanya boleh memiliki peran USER.' });
+  }
+  if (errors.length) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Data mahasiswa tidak valid.', errors);
+  }
+  return { username, nama, password };
 }

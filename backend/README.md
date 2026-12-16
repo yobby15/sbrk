@@ -129,12 +129,34 @@ Tersedia otomatis pada mode dummy atau dibuat oleh `npm run db:seed` pada mode P
 Kredensial bisa diubah melalui variabel `SEED_*` sebelum memulai server dummy
 atau menjalankan seeder. Password disimpan sebagai hash bcrypt.
 
+### Registrasi mahasiswa oleh admin
+
+Gunakan token **admin** untuk membuat akun mahasiswa. Contoh di mode dummy:
+
+```bash
+ADMIN_TOKEN=$(curl -fsS http://localhost:4000/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"Admin#12345"}' \
+  | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).data.token')
+
+curl -i http://localhost:4000/api/auth/register \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"nim":"23051204127","nama":"Mahasiswa Baru","password":"Contoh#12345"}'
+```
+
+Response `201` berisi profil mahasiswa dengan `username` sesuai NIM dan peran
+`USER`. Mahasiswa bisa langsung login dengan NIM dan password tersebut.
+NIM yang sudah digunakan menghasilkan `409 NIM_DUPLIKAT`. Registrasi tanpa
+token ditolak dengan `401` dan token mahasiswa ditolak dengan `403`.
+
 ## Endpoint
 
 | Method | Path | Akses |
 |---|---|---|
 | GET | `/api/health` | Publik |
 | POST | `/api/auth/login` | Publik |
+| POST | `/api/auth/register` | ADMIN |
 | POST | `/api/auth/logout` | Login |
 | GET | `/api/auth/me` | Login |
 | GET | `/api/ruangan` | Login |
@@ -181,7 +203,7 @@ src/
   config/           env dan pool PostgreSQL
   middlewares/      auth, role, error
   modules/
-    auth/           login, logout, profil
+    auth/           registrasi oleh admin, login, logout, profil
     ruangan/        katalog dan CRUD admin
   routes/           mounting endpoint
 tests/unit/         unit test validasi, token, password

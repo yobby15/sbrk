@@ -1,6 +1,6 @@
 import { auth as authRepository } from '../../config/repositories.js';
 import { ApiError } from '../../utils/ApiError.js';
-import { verifyPassword } from '../../utils/password.js';
+import { hashPassword, verifyPassword } from '../../utils/password.js';
 import { createAccessToken } from '../../utils/token.js';
 
 // Hash valid untuk menyamakan waktu respons saat username tidak ditemukan.
@@ -13,6 +13,18 @@ export function toPublicUser(user) {
     nama: user.nama,
     peran: user.peran,
   };
+}
+
+export async function registerStudent({ username, nama, password }) {
+  const user = await authRepository.createStudent({
+    username,
+    nama,
+    password_hash: await hashPassword(password),
+  });
+  if (!user) {
+    throw new ApiError(409, 'NIM_DUPLIKAT', 'NIM sudah terdaftar.');
+  }
+  return toPublicUser(user);
 }
 
 export async function login({ username, password }) {

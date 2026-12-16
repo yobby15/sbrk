@@ -4,16 +4,22 @@ import { dateTimeInJakarta, timeToMinutes } from '../utils/time.js';
 import { accounts, rooms } from './seedData.js';
 
 const users = [];
-for (const { username, password, nama, peran } of accounts) {
-  if (users.some((user) => user.username === username)) continue;
-  users.push({
+function insertUser({ username, nama, peran, password_hash }) {
+  if (users.some((user) => user.username === username)) return undefined;
+  const user = {
     user_id: users.length + 1,
     username,
     nama,
     peran,
     token_version: 0,
-    password_hash: await hashPassword(password),
-  });
+    password_hash,
+  };
+  users.push(user);
+  return user;
+}
+
+for (const { password, ...account } of accounts) {
+  insertUser({ ...account, password_hash: await hashPassword(password) });
 }
 
 const seededAt = new Date();
@@ -41,6 +47,9 @@ function serializeWrite(operation) {
 }
 
 export const auth = {
+  createStudent(input) {
+    return insertUser({ ...input, peran: 'USER' });
+  },
   findByUsername(username) {
     const user = users.find((entry) => entry.username === username);
     return user && { ...user };

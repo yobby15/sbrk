@@ -1,5 +1,16 @@
 import { query } from '../../config/db.js';
 
+export async function createStudent({ username, nama, password_hash }) {
+  const { rows } = await query(
+    `INSERT INTO pengguna (username, nama, password_hash, peran)
+     VALUES ($1, $2, $3, 'USER')
+     ON CONFLICT (username) DO NOTHING
+     RETURNING user_id, username, nama, peran`,
+    [username, nama, password_hash],
+  );
+  return rows[0];
+}
+
 export async function findByUsername(username) {
   const { rows } = await query(
     `SELECT user_id, username, password_hash, nama, peran, token_version
