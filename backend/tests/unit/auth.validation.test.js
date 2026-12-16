@@ -17,6 +17,29 @@ test('validateLogin memangkas spasi pada username', () => {
   );
 });
 
+test('login dengan NIM mempertahankan nol di depan', () => {
+  const input = validateLogin({ nim: ' 03051204126 ', password: 'rahasia123' });
+  assert.deepEqual(input, { username: '03051204126', password: 'rahasia123' });
+});
+
+test('login menolak NIM dan username yang dikirim bersamaan', () => {
+  assert.throws(
+    () => validateLogin({ username: 'admin', nim: '23051204126', password: 'rahasia123' }),
+    (error) => error.status === 400 && error.details[0].field === 'username',
+  );
+});
+
+test('NIM harus berupa 11 digit, termasuk saat dipakai sebagai username', () => {
+  for (const field of ['nim', 'username']) {
+    for (const value of ['2305120412', '230512041267', '2305120412a', '23051 04126', 23051204126]) {
+      assert.throws(
+        () => validateLogin({ [field]: value, password: 'rahasia123' }),
+        (error) => error.code === 'VALIDATION_ERROR' && error.details[0].field === field,
+      );
+    }
+  }
+});
+
 test('validateLogin menolak username kosong dan password pendek', () => {
   assert.throws(
     () => validateLogin({ username: ' ', password: '123' }),

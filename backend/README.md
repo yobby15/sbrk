@@ -39,12 +39,14 @@ curl -fsS http://localhost:4000/api/health
 ```
 
 Jika server berjalan, responsnya `{"status":"ok"}`. Di terminal yang sama, login
-dengan akun mahasiswa dummy dan simpan token dari `data.token`:
+dengan akun mahasiswa dummy dan simpan token dari `data.token`. Kirim **salah satu**
+dari `nim` (teks 11 digit) atau `username` bersama `password`. NIM juga bisa
+dikirim lewat `username`; nama akun seperti `admin` tetap diterima.
 
 ```bash
 TOKEN=$(curl -fsS http://localhost:4000/api/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"username":"23051204126","password":"Mahasiswa#12345"}' \
+  -d '{"nim":"23051204126","password":"Mahasiswa#12345"}' \
   | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).data.token')
 ```
 
