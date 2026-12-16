@@ -2,6 +2,9 @@
 
 REST API Sistem Booking Ruang Kelas Mandiri (SBRK) — Node.js, Express, PostgreSQL (Supabase).
 
+Lihat [plan backend](plan/PLAN_BACKEND.md) untuk diagram arsitektur, kontrak API,
+aturan bisnis, dan pemetaan tugas WBS.
+
 ## Stack
 
 - Node.js ESM + Express 5
@@ -114,7 +117,7 @@ Perintah lain:
 
 ```bash
 npm start        # production
-npm test         # unit test
+npm test         # unit test + tes HTTP mode dummy (Node.js 22+)
 npm run db:check # cek koneksi + status migrasi
 ```
 
@@ -249,5 +252,6 @@ src/
     ruangan/        katalog dan CRUD admin
     pemesanan/      ketersediaan, kuota, bentrok, riwayat, dan pembatalan
   routes/           mounting endpoint
-tests/unit/         unit test validasi, token, password
+tests/unit/         validasi, bentrok, kode booking, token, password
+tests/integration/  tes HTTP mode dummy untuk autentikasi, kuota, jadwal, riwayat
 ```

@@ -115,24 +115,34 @@ Tetap mengikuti SKPL v0.2:
 
 ## 5. Arsitektur dan Struktur Folder
 
-Alur request:
+### 5.1 Diagram arsitektur aplikasi web (WBS 1.3.1.2)
 
-```text
-Client
-  -> routes (validasi awal + middleware)
-  -> controller (HTTP request/response)
-  -> service (aturan bisnis + transaksi)
-  -> repository (SQL)
-  -> PostgreSQL
+```mermaid
+flowchart LR
+  Client["Aplikasi web / curl"] -->|"REST JSON /api"| Routes
+  subgraph API["Backend Node.js + Express"]
+    Routes["Router dan middleware JWT / peran"] --> Controller
+    Controller["Controller"] --> Service["Validasi dan aturan bisnis"]
+    Service --> Repo{"Pilihan repository saat startup"}
+    Repo -->|"dev / start"| SQL["Repository SQL dan pool pg"]
+    Repo -->|"dev:dummy"| Memory["Akun, ruangan, pemesanan di memori"]
+  end
+  SQL -->|"SQL berparameter"| DB[("PostgreSQL / Supabase")]
+  Seed["Data awal bersama"] --> Memory
+  Seed --> Seeder["db:seed"] --> DB
 ```
 
-Struktur yang diusulkan:
+Autentikasi ditangani oleh API dengan bcrypt dan JWT. Mode dummy membuat
+secret JWT sementara dan langsung memuat data awal. Repository yang dipilih
+saat startup digunakan bersama oleh autentikasi, katalog, dan pemesanan.
+
+### 5.2 Struktur proyek
 
 ```text
 backend/
 ├── db/
-│   ├── migrations/
-│   │   └── 001_init.sql
+│   ├── migrations/        # pengguna, ruangan, pemesanan
+│   ├── check.js
 │   ├── seed.js
 │   └── migrate.js
 ├── src/
@@ -140,17 +150,21 @@ backend/
 │   ├── server.js
 │   ├── config/
 │   │   ├── db.js
-│   │   └── env.js
+│   │   ├── env.js
+│   │   ├── memory.js
+│   │   ├── repositories.js
+│   │   └── seedData.js
 │   ├── middlewares/
 │   │   ├── auth.js
 │   │   ├── authorize.js
-│   │   ├── error.js
-│   │   └── validate.js
+│   │   └── error.js
 │   ├── modules/
 │   │   ├── auth/
 │   │   │   ├── auth.controller.js
+│   │   │   ├── auth.repository.js
 │   │   │   ├── auth.routes.js
-│   │   │   └── auth.service.js
+│   │   │   ├── auth.service.js
+│   │   │   └── auth.validation.js
 │   │   ├── ruangan/
 │   │   │   ├── ruangan.controller.js
 │   │   │   ├── ruangan.repository.js
@@ -174,13 +188,13 @@ backend/
 │       ├── time.js
 │       └── token.js
 ├── tests/
+│   ├── helpers/dummyApi.js
 │   ├── integration/
 │   │   ├── auth.test.js
-│   │   ├── ruangan.test.js
-│   │   └── pemesanan.test.js
-│   └── unit/
-│       ├── bentrok.test.js
-│       └── validation.test.js
+│   │   ├── jadwal.test.js
+│   │   ├── kuota.test.js
+│   │   └── riwayat.test.js
+│   └── unit/              # validasi, bentrok, kode booking, token, password
 ├── .env.example
 └── package.json
 ```
@@ -199,8 +213,9 @@ Prinsip:
 
 ### 6.1 DDL
 
+Ringkasan skema. Sumber untuk migrasi adalah tiga file SQL di [`db/migrations`](../db/migrations).
+
 ```sql
--- 001_init.sql
 CREATE TABLE IF NOT EXISTS pengguna (
   user_id        BIGSERIAL PRIMARY KEY,
   username       VARCHAR(50)  NOT NULL UNIQUE,
@@ -830,7 +845,7 @@ Validasi dilakukan di dua lapis:
 ### 9.2 Keamanan
 
 - Password di-hash bcrypt cost 10; tidak pernah dikembalikan di respons.
-- JWT secret wajib diisi; aplikasi gagal start jika `JWT_SECRET` kosong.
+- Mode PostgreSQL wajib memiliki `JWT_SECRET` minimal 32 karakter; mode dummy membuat secret acak saat startup.
 - Token kedaluwarsa dalam 8 jam.
 - Logout menaikkan `token_version`.
 - Route admin dilindungi `auth` + `authorize('ADMIN')`.
@@ -915,7 +930,10 @@ File: `tests/unit/bentrok.test.js`
 
 ### 11.2 Integration Test
 
-Menggunakan database uji terpisah, migrasi + truncate sebelum tiap suite. Tool yang disarankan: `node:test` bawaan Node.js + `supertest` sebagai dev dependency.
+`npm test` menjalankan unit test dan tes HTTP mode dummy dengan `node:test`
+dan `fetch` pada port lokal sementara. Tes HTTP memeriksa kontrak API dan
+aturan bisnis. Pengujian transaksi SQL berikut masih memerlukan PostgreSQL
+uji terpisah dengan skema dan data yang diinisialisasi ulang sebelum tiap suite:
 
 | Suite | Kasus |
 |---|---|
