@@ -39,6 +39,25 @@ async function seed() {
       console.log(`${rowCount ? 'dibuat ' : 'dilewati'} ruangan ${room.kode_ruang}`);
     }
 
+    // Contoh DML dari dokumen DBeaver, ditulis ulang untuk PostgreSQL.
+    // Relasi dicari lewat kode/username agar tidak bergantung pada nilai ID.
+    const { rowCount: bookingCount } = await client.query(`
+      INSERT INTO pemesanan
+        (kode_booking, user_id, ruang_id, tanggal, jam_mulai, jam_selesai, keperluan, status, created_at)
+      SELECT v.kode_booking, u.user_id, r.ruang_id, v.tanggal::date,
+             v.jam_mulai::time, v.jam_selesai::time, v.keperluan, v.status, v.created_at::timestamptz
+      FROM (VALUES
+        ('SBRK-20261210-001', 'sairi_mhs', 'GKB-101', '2026-12-10', '08:00', '10:00', 'Kuliah Pemrograman Web', 'AKTIF', '2026-12-10 07:15:00+07'),
+        ('SBRK-20261210-002', 'husaini_mhs', 'GKB-101', '2026-12-10', '10:00', '11:30', 'Kuliah Manajemen Proyek', 'AKTIF', '2026-12-10 07:30:00+07'),
+        ('SBRK-20261210-003', 'sairi_mhs', 'RAPAT-1', '2026-12-10', '13:00', '15:00', 'Rapat Koordinasi Himpunan Mahasiswa', 'DIBATALKAN', '2026-12-10 08:00:00+07'),
+        ('SBRK-20261211-001', 'husaini_mhs', 'LAB-TI-1', '2026-12-11', '09:00', '11:00', 'Asistensi Praktikum Big Data', 'AKTIF', '2026-12-11 10:00:00+07')
+      ) AS v(kode_booking, username, kode_ruang, tanggal, jam_mulai, jam_selesai, keperluan, status, created_at)
+      JOIN pengguna u ON u.username = v.username
+      JOIN ruangan r ON r.kode_ruang = v.kode_ruang
+      ON CONFLICT (kode_booking) DO NOTHING
+    `);
+    console.log(`${bookingCount ? 'dibuat ' : 'dilewati '} ${bookingCount} booking contoh`);
+
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK');
