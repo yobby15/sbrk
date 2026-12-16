@@ -88,9 +88,9 @@ BCRYPT_ROUNDS=10
 MAX_ACTIVE_BOOKINGS=3
 
 SEED_ADMIN_USERNAME=admin
-SEED_ADMIN_PASSWORD=Admin#12345
+SEED_ADMIN_PASSWORD="Admin#12345"
 SEED_USER_USERNAME=23051204126
-SEED_USER_PASSWORD=Mahasiswa#12345
+SEED_USER_PASSWORD="Mahasiswa#12345"
 ```
 
 Buat `JWT_SECRET` acak:
@@ -131,7 +131,9 @@ Tersedia otomatis pada mode dummy atau dibuat oleh `npm run db:seed` pada mode P
 | `23051204126` | `Mahasiswa#12345` | USER |
 
 Kredensial bisa diubah melalui variabel `SEED_*` sebelum memulai server dummy
-atau menjalankan seeder. Password disimpan sebagai hash bcrypt.
+atau menjalankan seeder. Di `.env`, apit password yang mengandung `#` dengan
+tanda kutip agar `dotenv` tidak menganggap sisanya sebagai komentar.
+Password disimpan sebagai hash bcrypt.
 
 ### Registrasi mahasiswa oleh admin
 
