@@ -207,6 +207,42 @@ Prinsip:
 - Modul tidak saling mengimpor controller; komunikasi lewat service.
 - Semua route bisnis didaftarkan di `src/routes/index.js`.
 
+### 5.3 Flowchart pemesanan dan pembatalan (WBS 1.3.1.3)
+
+```mermaid
+flowchart TD
+  Login["Login dengan akun lokal"] --> Pilih{"Tindakan"}
+  Pilih -->|Pesan| Cari["Cari ruang dan periksa jadwal"]
+  Cari --> Waktu{"Waktu mendatang, durasi positif dan maksimal 2 jam?"}
+  Waktu -->|Tidak| Input["400: perbaiki input"]
+  Waktu -->|Ya| Lock["Mulai transaksi dan kunci ruang + tanggal"]
+  Lock --> Ruang{"Ruang ada dan aktif?"}
+  Ruang -->|Tidak| TolakRuang["404: tidak ada atau 409: nonaktif"]
+  Ruang -->|Ya| Bentrok{"Ada irisan dengan booking aktif?"}
+  Bentrok -->|Ya| TolakWaktu["409: BOOKING_CONFLICT"]
+  Bentrok -->|Tidak| Mahasiswa{"Akun mahasiswa?"}
+  Mahasiswa -->|Ya| Kuota["Kunci akun dan hitung booking aktif"]
+  Kuota --> Penuh{"Kuota penuh?"}
+  Penuh -->|Ya| TolakKuota["409: BOOKING_QUOTA_EXCEEDED"]
+  Penuh -->|Tidak| Simpan["Simpan booking aktif dengan kode unik"]
+  Mahasiswa -->|Tidak| Simpan
+  Simpan --> Berhasil["Commit lalu kirim konfirmasi 201"]
+  Berhasil --> Riwayat["Riwayat milik akun yang login"]
+  Pilih -->|Batalkan| Riwayat
+  Riwayat --> Batal["Pilih booking dan kunci baris dalam transaksi"]
+  Batal --> Pemilik{"Ada dan milik akun ini?"}
+  Pemilik -->|Tidak| TolakAkses["404: tidak ada atau 403: bukan pemilik"]
+  Pemilik -->|Ya| Aktif{"Aktif dan belum dimulai?"}
+  Aktif -->|Tidak| TolakBatal["409: sudah batal atau sudah mulai"]
+  Aktif -->|Ya| Ubah["Simpan DIBATALKAN dan waktu pembatalan"]
+  Ubah --> Bebas["Commit: slot dan kuota kembali tersedia"]
+```
+
+Setiap penolakan di dalam transaksi PostgreSQL menyebabkan rollback. Mode dummy
+menjalankan pemeriksaan dan perubahan secara berurutan dalam antrean tulis.
+Pemeriksaan bentrok diulang saat membuat booking meskipun pencarian sebelumnya
+menyatakan slot tersedia.
+
 ---
 
 ## 6. Skema Database
