@@ -6,12 +6,14 @@ import {
 import { ApiError } from '../../utils/ApiError.js';
 import { generateBookingCode } from '../../utils/bookingCode.js';
 import { formatTime } from '../../utils/time.js';
+import { getRoom } from '../ruangan/ruangan.service.js';
 import { validateRoomListQuery } from '../ruangan/ruangan.validation.js';
 import {
   validateBookingId,
   validateBookingListQuery,
   validateBookingWindow,
   validateCreateBooking,
+  validateScheduleDate,
 } from './pemesanan.validation.js';
 
 function serializeBooking(row) {
@@ -55,6 +57,21 @@ export async function findAvailableRooms(queryParams) {
       jam_selesai: window.jam_selesai,
       total: rooms.length,
     },
+  };
+}
+
+export async function getRoomSchedule(idParam, dateParam, user) {
+  const tanggal = validateScheduleDate(dateParam);
+  const room = await getRoom(idParam, user);
+  const slots = await pemesananRepository.findOccupiedSlots(room.ruang_id, tanggal);
+
+  return {
+    ruang_id: room.ruang_id,
+    tanggal,
+    slot_terisi: slots.map(({ jam_mulai, jam_selesai }) => ({
+      jam_mulai: formatTime(jam_mulai),
+      jam_selesai: formatTime(jam_selesai),
+    })),
   };
 }
 

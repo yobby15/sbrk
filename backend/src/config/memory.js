@@ -166,6 +166,17 @@ export const pemesanan = {
       booking.user_id === userId && bookingStatus(booking, now) === 'AKTIF',
     ).length;
   },
+  findOccupiedSlots(ruangId, tanggal) {
+    const now = new Date();
+    return [...bookings.values()]
+      .filter((booking) =>
+        booking.ruang_id === ruangId &&
+        booking.tanggal === tanggal &&
+        bookingStatus(booking, now) === 'AKTIF',
+      )
+      .sort((a, b) => timeToMinutes(a.jam_mulai) - timeToMinutes(b.jam_mulai))
+      .map(({ jam_mulai, jam_selesai }) => ({ jam_mulai, jam_selesai }));
+  },
   findConflict: (_transaction, input) => findConflict(input),
   insert(_transaction, input) {
     if ([...bookings.values()].some((booking) => booking.kode_booking === input.kode_booking)) {

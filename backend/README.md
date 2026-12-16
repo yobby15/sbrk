@@ -163,6 +163,7 @@ token ditolak dengan `401` dan token mahasiswa ditolak dengan `403`.
 | GET | `/api/ruangan` | Login |
 | GET | `/api/ruangan/tersedia` | Login |
 | GET | `/api/ruangan/:id` | Login |
+| GET | `/api/ruangan/:id/jadwal?tanggal=YYYY-MM-DD` | Login |
 | POST | `/api/ruangan` | ADMIN |
 | PATCH | `/api/ruangan/:id` | ADMIN |
 | DELETE | `/api/ruangan/:id` | ADMIN |
@@ -181,6 +182,22 @@ GET /api/pemesanan?status=aktif&dari=2026-12-01&sampai=2026-12-31
 ```
 
 Nilai `status` riwayat: `semua`, `aktif`, `selesai`, `dibatalkan`.
+
+### Melihat jadwal keterisian ruangan
+
+Pakai `ruang_id` dari katalog dan tanggal yang ingin dilihat. Contoh untuk
+ruang `1` hari ini (WIB):
+
+```bash
+TANGGAL=$(TZ=Asia/Jakarta date +%F)
+curl -fsS "http://localhost:4000/api/ruangan/1/jadwal?tanggal=$TANGGAL" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+`data.slot_terisi` berisi jam mulai dan selesai dari pemesanan aktif semua
+pengguna, diurutkan dari yang paling awal. Contoh: `[{"jam_mulai":"08:00","jam_selesai":"09:00"}]`.
+Slot yang sudah selesai atau dibatalkan tidak ditampilkan. Tanpa pemesanan aktif
+hasilnya `[]`. Identitas dan keperluan pemesan tidak ditampilkan.
 
 ### Aturan pemesanan
 

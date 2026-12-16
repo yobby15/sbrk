@@ -5,6 +5,11 @@ export async function available(req, res) {
   res.json(result);
 }
 
+export async function schedule(req, res) {
+  const data = await pemesananService.getRoomSchedule(req.params.id, req.query.tanggal, req.user);
+  res.json({ data });
+}
+
 export async function create(req, res) {
   const data = await pemesananService.createBooking(req.body, req.user);
   res.status(201).json({ data });

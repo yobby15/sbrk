@@ -62,6 +62,16 @@ function appendBookingWindow(source, errors, now) {
   };
 }
 
+export function validateScheduleDate(value) {
+  const tanggal = parseDateOnly(value);
+  if (!tanggal) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Tanggal jadwal tidak valid.', [
+      { field: 'tanggal', message: 'tanggal wajib berformat YYYY-MM-DD dan valid.' },
+    ]);
+  }
+  return tanggal;
+}
+
 export function validateBookingWindow(input, now = new Date()) {
   const source = asObject(input);
   const errors = [];

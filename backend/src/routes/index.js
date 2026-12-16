@@ -12,8 +12,9 @@ router.get('/health', (_req, res) => res.json({ status: 'ok' }));
 
 router.use('/auth', authRoutes);
 
-// Ketersediaan dimiliki modul pemesanan, tetapi path-nya berada di bawah /ruangan.
+// Ketersediaan dan jadwal menggunakan data pemesanan di bawah /ruangan.
 router.get('/ruangan/tersedia', authenticate, asyncHandler(pemesananController.available));
+router.get('/ruangan/:id/jadwal', authenticate, asyncHandler(pemesananController.schedule));
 router.use('/ruangan', ruanganRoutes);
 
 router.use('/pemesanan', pemesananRoutes);

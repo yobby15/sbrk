@@ -38,6 +38,17 @@ export async function lockAndCountActive(client, userId) {
   return rows[0].total;
 }
 
+export async function findOccupiedSlots(ruangId, tanggal) {
+  const { rows } = await query(
+    `SELECT p.jam_mulai, p.jam_selesai
+     FROM pemesanan p
+     WHERE p.ruang_id = $1 AND p.tanggal = $2::date AND ${ACTIVE_BOOKING}
+     ORDER BY p.jam_mulai`,
+    [ruangId, tanggal],
+  );
+  return rows;
+}
+
 export async function findConflict(client, { ruang_id, tanggal, jam_mulai, jam_selesai }) {
   const { rows } = await client.query(
     `SELECT booking_id
