@@ -82,6 +82,7 @@ JWT_SECRET=<hasil openssl rand -hex 32>
 JWT_EXPIRES_IN=8h
 FRONTEND_URL=http://localhost:5173
 BCRYPT_ROUNDS=10
+MAX_ACTIVE_BOOKINGS=3
 
 SEED_ADMIN_USERNAME=admin
 SEED_ADMIN_PASSWORD=Admin#12345
@@ -181,6 +182,16 @@ GET /api/pemesanan?status=aktif&dari=2026-12-01&sampai=2026-12-31
 
 Nilai `status` riwayat: `semua`, `aktif`, `selesai`, `dibatalkan`.
 
+### Aturan pemesanan
+
+- Durasi maksimal **2 jam** per pemesanan. Jam yang bersentuhan, misalnya
+  08:00–09:00 dan 09:00–10:00, diperbolehkan. Jadwal bentrok menghasilkan `409 BOOKING_CONFLICT`.
+- Setiap mahasiswa dapat memiliki **3 pemesanan aktif** secara bersamaan di seluruh
+  ruangan dan tanggal. Jika penuh, API mengembalikan `409 BOOKING_QUOTA_EXCEEDED`.
+  Pembatalan atau berlalunya jam selesai membebaskan kuota. Admin tidak dikenai kuota ini.
+- Atur `MAX_ACTIVE_BOOKINGS` ke bilangan bulat positif lalu restart server untuk
+  mengubah batas, misalnya `MAX_ACTIVE_BOOKINGS=2 npm run dev:dummy`.
+
 ## Troubleshooting Supabase
 
 - **`password authentication failed`** — cek password dan URL-encoding.
@@ -205,6 +216,7 @@ src/
   modules/
     auth/           registrasi oleh admin, login, logout, profil
     ruangan/        katalog dan CRUD admin
+    pemesanan/      ketersediaan, kuota, bentrok, riwayat, dan pembatalan
   routes/           mounting endpoint
 tests/unit/         unit test validasi, token, password
 ```

@@ -1,3 +1,4 @@
+import { env } from '../../config/env.js';
 import {
   pemesanan as pemesananRepository,
   ruangan as ruanganRepository,
@@ -79,6 +80,17 @@ export async function createBooking(body, user) {
         'BOOKING_CONFLICT',
         'Ruangan sudah dipesan pada rentang waktu tersebut.',
       );
+    }
+
+    if (user.peran === 'USER') {
+      const active = await pemesananRepository.lockAndCountActive(client, user.user_id);
+      if (active >= env.maxActiveBookings) {
+        throw new ApiError(
+          409,
+          'BOOKING_QUOTA_EXCEEDED',
+          `Maksimal ${env.maxActiveBookings} pemesanan aktif per mahasiswa.`,
+        );
+      }
     }
 
     for (let attempt = 0; attempt < 3; attempt += 1) {

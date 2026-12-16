@@ -53,6 +53,11 @@ if (jwtSecret.length < 32) {
   throw new Error('JWT_SECRET minimal 32 karakter agar token tidak mudah ditebak.');
 }
 
+const maxActiveBookings = Number(process.env.MAX_ACTIVE_BOOKINGS || 3);
+if (!Number.isSafeInteger(maxActiveBookings) || maxActiveBookings < 1) {
+  throw new Error('MAX_ACTIVE_BOOKINGS harus berupa bilangan bulat positif.');
+}
+
 const frontendUrls = (process.env.FRONTEND_URL || 'http://localhost:5173')
   .split(',')
   .map((origin) => origin.trim())
@@ -67,6 +72,7 @@ export const env = Object.freeze({
   dbPoolMax: dummy ? undefined : parsePoolMax(process.env.DB_POOL_MAX),
   jwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '8h',
+  maxActiveBookings,
   frontendUrls,
   bcryptRounds: Number(process.env.BCRYPT_ROUNDS || 10),
 });

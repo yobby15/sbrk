@@ -143,19 +143,28 @@ export const ruangan = {
   },
 };
 
+function bookingStatus(booking, now) {
+  if (booking.status !== 'AKTIF') return booking.status;
+  return dateTimeInJakarta(booking.tanggal, booking.jam_selesai) < now ? 'SELESAI' : 'AKTIF';
+}
+
 function bookingDetails(booking, now = new Date()) {
   const { kode_ruang, nama_ruang, gedung, lantai } = storedRooms.get(booking.ruang_id);
-  let statusTampil = booking.status;
-  if (booking.status === 'AKTIF' && dateTimeInJakarta(booking.tanggal, booking.jam_selesai) < now) {
-    statusTampil = 'SELESAI';
-  }
-  return { ...booking, kode_ruang, nama_ruang, gedung, lantai, status_tampil: statusTampil };
+  return {
+    ...booking, kode_ruang, nama_ruang, gedung, lantai, status_tampil: bookingStatus(booking, now),
+  };
 }
 
 export const pemesanan = {
   withTransaction: serializeWrite,
   lockRoomDate() {
     // The write queue already holds exclusive access.
+  },
+  lockAndCountActive(_transaction, userId) {
+    const now = new Date();
+    return [...bookings.values()].filter((booking) =>
+      booking.user_id === userId && bookingStatus(booking, now) === 'AKTIF',
+    ).length;
   },
   findConflict: (_transaction, input) => findConflict(input),
   insert(_transaction, input) {

@@ -3,6 +3,9 @@ import { dateKey } from '../../utils/time.js';
 
 export { withTransaction } from '../../config/db.js';
 
+const ACTIVE_BOOKING = `p.status = 'AKTIF'
+  AND (p.tanggal + p.jam_selesai) >= (now() AT TIME ZONE 'Asia/Jakarta')`;
+
 const BOOKING_SELECT = `
   SELECT p.booking_id, p.kode_booking, p.user_id, p.ruang_id,
          r.kode_ruang, r.nama_ruang, r.gedung, r.lantai,
@@ -20,6 +23,19 @@ const BOOKING_SELECT = `
 export async function lockRoomDate(client, ruangId, tanggal) {
   // Menyerialkan request pada ruang dan tanggal yang sama.
   await client.query('SELECT pg_advisory_xact_lock($1::int, $2::int)', [ruangId, dateKey(tanggal)]);
+}
+
+export async function lockAndCountActive(client, userId) {
+  // Kunci bigint terpisah dari pasangan int untuk ruang/tanggal. Hitung setelah
+  // kunci didapat agar transaksi sebelumnya sudah terlihat pada READ COMMITTED.
+  await client.query('SELECT pg_advisory_xact_lock($1::bigint)', [userId]);
+  const { rows } = await client.query(
+    `SELECT COUNT(*)::int AS total
+     FROM pemesanan p
+     WHERE p.user_id = $1 AND ${ACTIVE_BOOKING}`,
+    [userId],
+  );
+  return rows[0].total;
 }
 
 export async function findConflict(client, { ruang_id, tanggal, jam_mulai, jam_selesai }) {
@@ -67,9 +83,7 @@ export async function findByUser(userId, { status, dari, sampai }) {
   if (status === 'dibatalkan') {
     where.push("p.status = 'DIBATALKAN'");
   } else if (status === 'aktif') {
-    where.push(
-      "p.status = 'AKTIF' AND (p.tanggal + p.jam_selesai) >= (now() AT TIME ZONE 'Asia/Jakarta')",
-    );
+    where.push(ACTIVE_BOOKING);
   } else if (status === 'selesai') {
     where.push(
       "p.status = 'AKTIF' AND (p.tanggal + p.jam_selesai) < (now() AT TIME ZONE 'Asia/Jakarta')",

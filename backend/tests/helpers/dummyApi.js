@@ -7,6 +7,7 @@ export async function startDummyApi(t) {
   Object.assign(process.env, {
     NODE_ENV: 'test',
     BCRYPT_ROUNDS: '4',
+    JWT_EXPIRES_IN: '8h',
     SEED_ADMIN_USERNAME: 'admin',
     SEED_ADMIN_PASSWORD: 'password-uji',
     SEED_USER_USERNAME: '23051204126',
