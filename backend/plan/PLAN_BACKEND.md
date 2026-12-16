@@ -3,7 +3,7 @@
 - **Proyek:** Sistem Booking Ruang Kelas Mandiri (SBRK)
 - **Dokumen acuan:** `SKPL_SBRK_Revisi.pdf` (v0.2, 12 November 2026) dan `Gantt Chart SBRK - WBS Dictionary.pdf`
 - **Fokus:** Backend — autentikasi, katalog, jadwal, pemesanan, riwayat, dan pembatalan.
-- **Status:** API inti tersedia dalam mode dummy; verifikasi PostgreSQL dan deployment terpisah.
+- **Status:** API inti tersedia dalam mode dummy. Migrasi, seeding, dan alur pemesanan telah diuji pada PostgreSQL 17 lokal.
 - **Pembaruan:** 16 Desember 2026 — cakupan tambahan PIC Utama Back-end pada §3.3 dan §14.
 
 ---
@@ -331,13 +331,15 @@ Runner `db/migrate.js` membaca file `.sql` di `db/migrations` secara berurutan, 
 
 `db/seed.js` bersifat idempotent (`ON CONFLICT`):
 
-- 2 akun uji:
-  - `admin` / password demo, peran `ADMIN`.
-  - `23051204126` / password demo, peran `USER`.
-- 6–8 ruangan dummy dengan variasi gedung, lantai, kapasitas, dan fasilitas (`AC`, `Proyektor`, `Papan Tulis`, `Stopkontak`).
-- Tidak ada booking seed tetap, agar tanggal demo tidak kedaluwarsa. Data booking dibuat saat pengujian.
+- 3 akun uji: `admin_tu` (ADMIN), `sairi_mhs` dan `husaini_mhs` (USER). Nama akun mengikuti konfigurasi `SEED_*`.
+- 8 ruangan dengan variasi gedung, lantai, kapasitas, dan fasilitas (`AC`, `Proyektor`, `Papan Tulis`, `Stopkontak`).
+- PostgreSQL: 4 booking contoh pada 10–11 Desember 2026, dihubungkan dengan username mahasiswa dan kode ruang. Mode dummy memulai riwayat kosong.
 
-Password seed di-hash dengan bcrypt (cost 10), bukan disimpan sebagai teks biasa. Kredensial demo dicatat di README lokal, tidak di-commit ke repositori publik.
+Password seed disimpan sebagai hash bcrypt (cost default 10). Nilai `SEED_*` pada `.env` menggantikan akun contoh di [README](../README.md#akun-uji).
+
+Verifikasi pada PostgreSQL 17: dua kali migrasi dan seeding pada database kosong
+menghasilkan 3 akun, 8 ruang, dan 4 booking tanpa duplikasi, baik dengan username
+bawaan maupun dengan dua NIM sebagai username mahasiswa.
 
 ---
 
@@ -392,8 +394,8 @@ Gunakan salah satu dari `nim` atau `username`, bersama `password`. Contoh:
 
 ```json
 {
-  "username": "23051204126",
-  "password": "rahasia"
+  "username": "sairi_mhs",
+  "password": "<password-uji>"
 }
 ```
 
@@ -405,8 +407,8 @@ Respons `200`:
     "token": "<jwt>",
     "pengguna": {
       "user_id": 2,
-      "username": "23051204126",
-      "nama": "Mahasiswa Uji",
+      "username": "sairi_mhs",
+      "nama": "Muhammad Gus Sairi",
       "peran": "USER"
     }
   }
@@ -1028,7 +1030,7 @@ Skenario end-to-end yang ditunjukkan saat presentasi:
 | Input tanggal/jam tidak konsisten | Query salah / error 500 | Validasi terpusat sebelum service, format ISO yang ketat |
 | Frontend menebak kontrak API | Integrasi terlambat | Dokumen kontrak ini menjadi acuan; sertakan contoh request/response dan status code |
 | Scope creep dari Gantt (dashboard, real-time, registrasi) | Waktu habis | Tegaskan out of scope SKPL; daftar fitur tambahan sebagai backlog |
-| Data seed tanggal statis kedaluwarsa | Demo gagal | Seed tidak membuat booking; booking dibuat saat demo |
+| Tanggal booking contoh sudah lewat | Slot demo tidak muncul | Gunakan data contoh untuk riwayat dan buat booking baru pada tanggal mendatang untuk demo jadwal |
 | Admin menonaktifkan ruang yang masih dibooking | Booking aktif kehilangan ruang | Nonaktifkan hanya memblokir booking baru; booking aktif tetap dapat dilihat/dibatalkan |
 
 ---
@@ -1038,14 +1040,14 @@ Skenario end-to-end yang ditunjukkan saat presentasi:
 Backend dinyatakan selesai untuk fase MVP jika:
 
 - [ ] `npm run dev` berjalan tanpa error dan env tervalidasi.
-- [ ] `npm run db:migrate` dan `npm run db:seed` idempotent serta berhasil pada database kosong.
+- [x] `npm run db:migrate` dan `npm run db:seed` idempotent serta berhasil pada database kosong.
 - [ ] Login/logout/me berfungsi dan token lama ditolak setelah logout.
 - [ ] Route admin menolak user biasa; registrasi mahasiswa dan login dengan NIM teruji.
 - [ ] Katalog, filter kapasitas/fasilitas, dan CRUD ruang berfungsi.
 - [ ] Pencarian ketersediaan memakai data booking `AKTIF`.
 - [ ] Pemesanan valid menghasilkan kode booking unik.
-- [ ] Pemesanan bentrok ditolak dengan `409 BOOKING_CONFLICT`.
-- [ ] Dua request paralel pada slot sama hanya menghasilkan satu booking.
+- [x] Pemesanan bentrok ditolak dengan `409 BOOKING_CONFLICT`.
+- [x] Dua request paralel pada slot sama hanya menghasilkan satu booking.
 - [ ] Kuota per mahasiswa berlaku juga saat memesan dua ruang berbeda secara bersamaan.
 - [ ] Jadwal keterisian per ruang dan tanggal menyembunyikan data pemesan.
 - [ ] Riwayat hanya menampilkan booking milik pengguna login.

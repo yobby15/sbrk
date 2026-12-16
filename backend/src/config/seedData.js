@@ -1,5 +1,10 @@
 import './env.js';
 
+export const studentUsernames = {
+  sairi: process.env.SEED_USER_USERNAME || 'sairi_mhs',
+  husaini: process.env.SEED_USER_2_USERNAME || 'husaini_mhs',
+};
+
 export const accounts = [
   {
     username: process.env.SEED_ADMIN_USERNAME || 'admin_tu',
@@ -8,13 +13,13 @@ export const accounts = [
     peran: 'ADMIN',
   },
   {
-    username: process.env.SEED_USER_USERNAME || 'sairi_mhs',
+    username: studentUsernames.sairi,
     password: process.env.SEED_USER_PASSWORD || 'Mahasiswa#12345',
     nama: 'Muhammad Gus Sairi',
     peran: 'USER',
   },
   {
-    username: process.env.SEED_USER_2_USERNAME || 'husaini_mhs',
+    username: studentUsernames.husaini,
     password: process.env.SEED_USER_2_PASSWORD || 'Mahasiswa#12345',
     nama: 'Muhammad Husaini Rahmatulloh',
     peran: 'USER',

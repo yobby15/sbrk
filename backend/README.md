@@ -42,14 +42,14 @@ curl -fsS http://localhost:4000/api/health
 ```
 
 Jika server berjalan, responsnya `{"status":"ok"}`. Di terminal yang sama, login
-dengan akun mahasiswa dummy dan simpan token dari `data.token`. Kirim **salah satu**
-dari `nim` (teks 11 digit) atau `username` bersama `password`. NIM juga bisa
-dikirim lewat `username`; nama akun seperti `admin` tetap diterima.
+dengan akun mahasiswa dummy dan simpan token dari `data.token`. Akun contoh
+memakai `username`. Mahasiswa yang didaftarkan admin dapat memakai `nim`
+(teks 11 digit) sebagai pengganti `username`.
 
 ```bash
 TOKEN=$(curl -fsS http://localhost:4000/api/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"nim":"23051204126","password":"Mahasiswa#12345"}' \
+  -d '{"username":"sairi_mhs","password":"Mahasiswa#12345"}' \
   | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).data.token')
 ```
 
@@ -87,10 +87,12 @@ FRONTEND_URL=http://localhost:5173
 BCRYPT_ROUNDS=10
 MAX_ACTIVE_BOOKINGS=3
 
-SEED_ADMIN_USERNAME=admin
+SEED_ADMIN_USERNAME=admin_tu
 SEED_ADMIN_PASSWORD="Admin#12345"
-SEED_USER_USERNAME=23051204126
+SEED_USER_USERNAME=sairi_mhs
 SEED_USER_PASSWORD="Mahasiswa#12345"
+SEED_USER_2_USERNAME=husaini_mhs
+SEED_USER_2_PASSWORD="Mahasiswa#12345"
 ```
 
 Buat `JWT_SECRET` acak:
@@ -127,11 +129,18 @@ Tersedia otomatis pada mode dummy atau dibuat oleh `npm run db:seed` pada mode P
 
 | Username | Password | Peran |
 |---|---|---|
-| `admin` | `Admin#12345` | ADMIN |
-| `23051204126` | `Mahasiswa#12345` | USER |
+| `admin_tu` | `Admin#12345` | ADMIN |
+| `sairi_mhs` | `Mahasiswa#12345` | USER |
+| `husaini_mhs` | `Mahasiswa#12345` | USER |
 
-Kredensial bisa diubah melalui variabel `SEED_*` sebelum memulai server dummy
-atau menjalankan seeder. Di `.env`, apit password yang mengandung `#` dengan
+Kedua mode memakai 8 ruang contoh. Mode dummy dimulai dengan riwayat kosong.
+Di PostgreSQL, `npm run db:seed` juga menambahkan 4 pemesanan contoh pada
+10–11 Desember 2026, masing-masing 2 per mahasiswa. Menjalankan seeder lagi
+dengan konfigurasi yang sama tidak menggandakan data.
+
+Jika `.env` sudah berisi `SEED_*`, pakai kredensial tersebut saat login.
+Nama akun mahasiswa untuk pemesanan contoh mengikuti `SEED_USER_USERNAME`
+dan `SEED_USER_2_USERNAME`. Di `.env`, apit password yang mengandung `#` dengan
 tanda kutip agar `dotenv` tidak menganggap sisanya sebagai komentar.
 Password disimpan sebagai hash bcrypt.
 
@@ -142,7 +151,7 @@ Gunakan token **admin** untuk membuat akun mahasiswa. Contoh di mode dummy:
 ```bash
 ADMIN_TOKEN=$(curl -fsS http://localhost:4000/api/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"username":"admin","password":"Admin#12345"}' \
+  -d '{"username":"admin_tu","password":"Admin#12345"}' \
   | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).data.token')
 
 curl -i http://localhost:4000/api/auth/register \
@@ -244,7 +253,7 @@ hasilnya `[]`. Identitas dan keperluan pemesan tidak ditampilkan.
 db/
   migrations/       DDL berurutan
   migrate.js        runner migrasi
-  seed.js           data akun dan ruangan dummy
+  seed.js           data akun, ruangan, dan pemesanan contoh
   check.js          cek koneksi database
 src/
   config/           env dan pool PostgreSQL
