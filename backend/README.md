@@ -181,7 +181,21 @@ GET /api/ruangan/tersedia?tanggal=2026-12-03&jam_mulai=08:00&jam_selesai=10:00
 GET /api/pemesanan?status=aktif&dari=2026-12-01&sampai=2026-12-31
 ```
 
-Nilai `status` riwayat: `semua`, `aktif`, `selesai`, `dibatalkan`.
+### Riwayat pemesanan mahasiswa
+
+`GET /api/pemesanan` hanya mengembalikan pemesanan milik akun yang login,
+dari tanggal dan jam mulai terbaru. Gunakan `status=semua` (default), `aktif`,
+`selesai`, atau `dibatalkan`. Filter `dari` dan `sampai` mencakup kedua tanggal batas.
+
+```bash
+curl -fsS 'http://localhost:4000/api/pemesanan?status=aktif' \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+Gunakan `data[].status_tampil` untuk status terkini, termasuk `SELESAI` yang
+dihitung dari waktu selesai dalam WIB. Untuk detail, panggil
+`GET /api/pemesanan/:id` dengan `booking_id`. Akses detail milik akun lain
+menghasilkan `404 BOOKING_NOT_FOUND`, termasuk bagi admin.
 
 ### Melihat jadwal keterisian ruangan
 
