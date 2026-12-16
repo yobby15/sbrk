@@ -6,15 +6,50 @@ mahasiswa. API memakai Node.js (ESM), Express 5 dan PostgreSQL melalui `pg`.
 Supabase menyimpan data. Login SBRK menggunakan tabel `pengguna`, bcrypt dan JWT,
 terpisah dari akun dashboard maupun Supabase Auth.
 
-**URL lokal:** `http://localhost:4000/api` · **Zona waktu:** WIB (`Asia/Jakarta`)
+| Lingkungan | Base URL | Cek server |
+|---|---|---|
+| Vercel (produksi) | `https://sbrk-backend.vercel.app/api` | [Health Vercel](https://sbrk-backend.vercel.app/api/health) |
+| Lokal | `http://localhost:4000/api` | [Health lokal](http://localhost:4000/api/health) |
 
-[Mulai cepat](#mulai-cepat) · [Konfigurasi](#konfigurasi) · [Referensi API](#referensi-api) ·
-[Uji API dari terminal](#uji-api-dari-terminal) · [Deploy gratis di Render](#deploy-gratis-di-render) ·
+**Zona waktu:** WIB (`Asia/Jakarta`)
+
+[Integrasi frontend](#integrasi-frontend) · [Mulai cepat](#mulai-cepat) ·
+[Konfigurasi](#konfigurasi) · [Referensi API](#referensi-api) ·
+[Uji API dari terminal](#uji-api-dari-terminal) · [Deploy di Vercel](#deploy-di-vercel) ·
 [Pemecahan masalah](#pemecahan-masalah)
+
+## Integrasi frontend
+
+Frontend dapat langsung memakai API Vercel tanpa menjalankan backend lokal.
+Untuk proyek Vite, isi `.env` **frontend** lalu jalankan ulang server Vite:
+
+```dotenv
+VITE_API_URL=https://sbrk-backend.vercel.app/api
+```
+
+Base URL sudah mencakup `/api`. Tambahkan langsung path dari [referensi API](#referensi-api),
+misalnya `/auth/login`. Setelah login, berikan `data.token` ke fungsi berikut
+untuk membaca katalog ruangan:
+
+```js
+async function ambilRuangan(token) {
+  const response = await fetch(`${import.meta.env.VITE_API_URL}/ruangan`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const hasil = await response.json();
+  if (!response.ok) throw new Error(hasil.message);
+  return hasil.data;
+}
+```
+
+Saat frontend dipublikasikan, tambahkan origin-nya ke `FRONTEND_URL` di
+[pengaturan backend Vercel](#2-atur-variabel-lingkungan) agar browser diizinkan
+mengakses API. `DATABASE_URL` dan `JWT_SECRET` hanya disimpan di backend.
 
 ## Mulai cepat
 
-Gunakan Node.js 22+ (disarankan 24 LTS) dan npm. Dari direktori utama repositori:
+Untuk menjalankan backend lokal, gunakan Node.js 22+ (disarankan 24 LTS) dan npm.
+Dari direktori utama repositori:
 
 ```bash
 cd backend
@@ -27,7 +62,7 @@ Semua perintah `npm` berikut dijalankan dari `backend/`. Pilih **satu** mode:
 |---|---|---|
 | Integrasi dengan Supabase tim | `npm run dev` | PostgreSQL, data tetap ada setelah restart |
 | Mencoba API tanpa database | `npm run dev:dummy` | Memori, data dan sesi hilang saat restart |
-| Menjalankan server di hosting | `npm start` | PostgreSQL, tanpa pemantauan perubahan file |
+| Menjalankan server Node.js tanpa mode watch | `npm start` | PostgreSQL, proses berjalan sampai dihentikan |
 
 ### Dengan Supabase tim
 
@@ -82,15 +117,28 @@ jalankan ulang perintah untuk mode yang dipilih.
 
 ### Koneksi PostgreSQL
 
-Gunakan `DATABASE_URL` dari tim database atau buka proyek Supabase → **Connect →
-Session pooler** (port `5432`). Salin URI lengkap, termasuk host sesuai proyek.
-Ganti `[YOUR-PASSWORD]` dengan password database. Lakukan URL encoding hanya pada
-bagian password jika mengandung karakter khusus, misalnya `@` → `%40`, `#` → `%23`.
+Gunakan `DATABASE_URL` dari tim database atau buka proyek Supabase → **Connect**.
+Pilih jenis koneksi sesuai tempat backend berjalan:
+
+| Lingkungan | Metode Supabase | Port | `DB_POOL_MAX` yang disarankan |
+|---|---|---|---|
+| Server Node.js lokal | Session pooler | `5432` | `10` |
+| Vercel Functions | Transaction pooler | `6543` | `1` |
+
+Salin URI lengkap dari Supabase. Ganti placeholder password beserta kurung
+sikunya dengan password database. Lakukan URL encoding hanya pada bagian password
+jika mengandung karakter khusus, misalnya `@` → `%40`, `#` → `%23`.
+Contoh untuk `.env` lokal:
 
 ```dotenv
 DATABASE_URL=postgresql://postgres.<project-ref>:<password>@<host-pooler>:5432/postgres
 DB_SSL=true
+DB_POOL_MAX=10
 ```
+
+`DB_POOL_MAX` membatasi jumlah koneksi per proses atau instance, bukan jumlah
+pengguna. Karena Vercel dapat menjalankan beberapa instance sekaligus, gunakan
+`DB_POOL_MAX=1` sebagai batas awal untuk menghemat kuota koneksi database.
 
 Untuk PostgreSQL lokal tanpa TLS, gunakan URI lokal dan `DB_SSL=false`.
 Lihat juga [panduan koneksi Supabase](https://supabase.com/docs/guides/database/connecting-to-postgres).
@@ -102,7 +150,7 @@ Lihat juga [panduan koneksi Supabase](https://supabase.com/docs/guides/database/
 | `DATABASE_URL` | Wajib di mode PostgreSQL | URI `postgresql://` atau `postgres://` |
 | `JWT_SECRET` | Wajib di mode PostgreSQL | Kunci penandatanganan JWT, minimal 32 karakter. Mode dummy membuat kunci baru setiap startup. |
 | `NODE_ENV` | `development` | Gunakan `production` di hosting. |
-| `PORT` | `4000` | Port HTTP, 1–65535. Di Render gunakan nilai otomatis. |
+| `PORT` | `4000` | Port HTTP untuk `src/server.js`, 1–65535. Tidak perlu diatur di Vercel. |
 | `DB_SSL` | `false` | Isi `true` untuk koneksi Supabase. |
 | `DB_POOL_MAX` | `10` | Maksimum koneksi PostgreSQL per proses, 1–50. |
 | `JWT_EXPIRES_IN` | `8h` | Masa berlaku token, misalnya `30m` atau `8h`. |
@@ -282,16 +330,23 @@ kesalahan per field bila tersedia.
 
 Contoh berikut menggunakan Bash, `curl`, `jq` dan GNU `date` (Fedora/Linux).
 Jika `jq` belum tersedia di Fedora, pasang dengan `sudo dnf install jq`.
-Jalankan berurutan di terminal kedua. Gunakan **mode dummy** untuk mencoba
-seluruh alur tanpa menulis data ke Supabase.
+
+- **Vercel:** jalankan langkah 1 untuk memeriksa login, profil dan katalog.
+- **Uji lengkap:** jalankan `npm run dev:dummy` dan ikuti langkah 1–4 di terminal
+  kedua. Langkah 2–4 membuat dan membatalkan pemesanan, mendaftarkan akun serta
+  mengakhiri sesi.
 
 ### 1. Login dan baca profil
 
-Fungsi ini meminta password tanpa menampilkannya dan menyimpan token dalam
-variabel shell. Sesuaikan username dengan [akun uji](#akun-uji) yang digunakan.
+Pilih base URL sesuai tujuan pengujian. Fungsi `login_sbrk` meminta password
+tanpa menampilkannya dan menyimpan token dalam variabel shell. Sesuaikan
+username dengan akun yang tersedia di database atau [akun dummy](#akun-uji).
 
 ```bash
 API=http://localhost:4000/api
+# Untuk menguji deployment, gunakan baris berikut sebagai pengganti baris di atas:
+# API=https://sbrk-backend.vercel.app/api
+
 login_sbrk() {
   local password
   IFS= read -rsp "Password $1: " password
@@ -306,6 +361,10 @@ AUTH="Authorization: Bearer $TOKEN"
 curl -fsS "$API/auth/me" -H "$AUTH" | jq
 curl -fsS "$API/ruangan" -H "$AUTH" | jq
 ```
+
+Jika profil dan katalog tampil, login, autentikasi JWT dan pembacaan data berhasil.
+Untuk melanjutkan langkah 2–4 setelah menguji Vercel, ulangi langkah 1 dengan
+URL lokal dan server dummy agar token sesuai dengan server tujuan.
 
 ### 2. Cari ruangan dan buat pemesanan
 
@@ -366,95 +425,76 @@ curl -i "$API/auth/me" -H "$AUTH"
 unset ADMIN_TOKEN TOKEN AUTH
 ```
 
-## Deploy gratis di Render
+## Deploy di Vercel
 
-Untuk demo, gunakan **Render Web Service – Free** untuk Express dan pertahankan
-database Supabase tim. Data pemesanan tetap tersimpan di Supabase saat proses
-Render berhenti atau di-deploy ulang.
+Vercel menjalankan seluruh API Express sebagai satu Function. Vercel mendeteksi
+`export default app` di [`src/app.js`](src/app.js) secara otomatis. Server lokal
+membuka port melalui [`src/server.js`](src/server.js). Deployment ini tidak
+memerlukan `vercel.json`, perintah `npm start` atau perubahan pada rute `/api`.
 
-### 1. Siapkan repositori dan database
+### 1. Impor repositori
 
-Pastikan `npm test` dan `npm run db:check` berhasil. Sebelum membuka akses
-publik, ganti kredensial akun contoh yang masih memakai password bawaan di
-database dan gunakan `JWT_SECRET` baru khusus hosting. Pastikan commit yang
-akan dijalankan Render sudah ada di GitHub:
-
-```bash
-git push origin main
-```
-
-### 2. Buat Web Service
-
-Buka [Render Dashboard](https://dashboard.render.com/) → **New → Web Service**.
-Hubungkan akun GitHub, pilih repositori SBRK dan isi:
+Untuk deployment pertama, pastikan `npm test` dan `npm run db:check` berhasil.
+Masuk ke [Vercel](https://vercel.com/new) dengan GitHub, pilih paket **Hobby**
+untuk proyek kuliah, lalu impor repositori SBRK. Untuk proyek yang sudah ada,
+buka `sbrk-backend` di dashboard dan lanjutkan ke pengaturan yang ingin diubah.
 
 | Pengaturan | Nilai |
 |---|---|
-| Name | Nama unik, misalnya `sbrk-api` jika tersedia |
-| Language / Runtime | `Node` |
-| Branch | `main` |
-| Region | `Singapore` jika tersedia |
+| Project Name | `sbrk-backend` |
+| Production Branch | `main` |
 | Root Directory | `backend` |
-| Build Command | `npm ci` |
-| Start Command | `npm start` |
-| Compute Plan / Instance Type | **Free** |
-| Health Check Path | `/api/health` |
+| Framework Preset | `Express` |
+| Node.js Version | `24.x` di **Settings → Build and Deployment** |
+| Build Command, Output Directory, Install Command | Biarkan default (Override nonaktif) |
 
-Dengan **Root Directory** di atas, Render menjalankan perintah langsung dari
-folder yang berisi `package.json` dan `package-lock.json`. Migrasi dan seeding
-tidak perlu ditambahkan ke build atau startup.
+### 2. Atur variabel lingkungan
 
-### 3. Isi Environment Variables
-
-Masukkan setiap pasangan nama dan nilai di Render. Ganti bagian dalam `<...>`
-dengan nilai sebenarnya. Untuk frontend yang masih berjalan lokal, gunakan
-`FRONTEND_URL=http://localhost:5173`.
+Isi **Environment Variables** saat impor atau buka **Settings → Environment
+Variables** pada proyek backend. Pilih lingkungan **Production**. Gunakan URI
+**Transaction pooler** dari Supabase dan ganti placeholder berikut dengan nilai
+sebenarnya:
 
 ```dotenv
-NODE_ENV=production
-NODE_VERSION=24.x
-DATABASE_URL=<URI Session pooler Supabase>
+DATABASE_URL=postgresql://postgres.<project-ref>:<password>@<host-pooler>:6543/postgres
 DB_SSL=true
-DB_POOL_MAX=10
-JWT_SECRET=<hasil openssl rand -hex 32 yang baru>
+DB_POOL_MAX=1
+JWT_SECRET=<kunci-acak-khusus-produksi>
 JWT_EXPIRES_IN=8h
-FRONTEND_URL=https://<domain-frontend>
+FRONTEND_URL=http://localhost:5173
 MAX_ACTIVE_BOOKINGS=3
 ```
 
-Render menyediakan `PORT` otomatis. `SEED_*` tidak diperlukan untuk menjalankan
-API dengan database yang sudah terisi. Simpan `DATABASE_URL` dan `JWT_SECRET`
-hanya di backend.
+- Buat `JWT_SECRET` sekali dengan `openssl rand -hex 32`. Mengganti kunci
+  membuat token lama tidak berlaku.
+- Untuk mengizinkan frontend lokal dan online sekaligus, isi `FRONTEND_URL`
+  dengan kedua origin, misalnya `http://localhost:5173,https://sbrk.example.org`.
+  Ganti domain contoh dengan domain frontend yang sebenarnya, tanpa path atau `/`
+  di akhir.
+- `PORT`, `NODE_VERSION` dan `SEED_*` tidak perlu ditambahkan. Gunakan database
+  yang sudah disiapkan tim. Jangan jalankan migrasi atau seeding di proses build.
+  Ganti password bawaan akun contoh sebelum memberikan akses publik.
 
-### 4. Deploy dan verifikasi
+### 3. Deploy dan verifikasi
 
-Klik **Deploy Web Service**. Setelah status **Live**, salin URL HTTPS dari
-dashboard, misalnya `https://nama-layanan.onrender.com`. Masukkan URL itu
-tanpa `/api` ketika diminta:
+Klik **Deploy** dan tunggu status **Ready**. Jika mengubah variabel lingkungan
+pada proyek yang sudah aktif, pilih **Deployments → Redeploy** agar nilai baru
+digunakan. Dengan integrasi Git aktif, push ke `main` memicu deployment produksi.
+
+Periksa URL produksi proyek SBRK berikut. Jika membuat proyek sendiri, ganti
+domain dengan yang tercantum di dashboard Vercel.
 
 ```bash
-read -rp "URL HTTPS dari Render: " RENDER_URL
-API="${RENDER_URL%/}/api"
-curl -fsS "$API/health"
+curl -fsS https://sbrk-backend.vercel.app/api/health
 ```
 
-Harapkan `{"status":"ok"}`. Untuk memastikan Render bisa membaca Supabase,
-jalankan contoh [login dan baca profil](#1-login-dan-baca-profil) **mulai
-dari fungsi `login_sbrk`** agar `API` tetap menunjuk ke Render. Gunakan akun
-yang ada di database. Profil dan katalog ruangan seharusnya tampil.
+Respons `{"status":"ok"}` memastikan Function dapat diakses. Lanjutkan dengan
+[login dan baca profil](#1-login-dan-baca-profil) menggunakan URL Vercel untuk
+memastikan API dapat membaca data dari Supabase.
 
-Bagikan URL **termasuk `/api`** kepada tim frontend. Jika frontend berpindah
-domain, perbarui `FRONTEND_URL` di Render dan terapkan ulang konfigurasi.
-Contoh dua origin: `http://localhost:5173,https://sbrk.example.org`.
-
-**Batas paket gratis:** setelah 15 menit tanpa trafik masuk, layanan dapat
-berhenti sementara. Permintaan berikutnya bisa memerlukan sekitar satu menit.
-Kuota 750 jam instance gratis per bulan dibagi dalam satu workspace; bandwidth
-dan menit build juga terbatas. Coba `/api/health` sebelum presentasi.
-
-Dokumentasi Render: [Express](https://render.com/docs/deploy-node-express-app) ·
-[Root Directory](https://render.com/docs/monorepo-support) ·
-[batas paket Free](https://render.com/docs/free).
+Dokumentasi: [Express di Vercel](https://vercel.com/docs/frameworks/backend/express) ·
+[Environment Variables](https://vercel.com/docs/environment-variables) ·
+[batas paket Hobby](https://vercel.com/docs/plans/hobby).
 
 ## Pemecahan masalah
 
@@ -468,8 +508,8 @@ Dokumentasi Render: [Express](https://render.com/docs/deploy-node-express-app) �
 | Login `401 INVALID_CREDENTIALS` | Periksa akun SBRK pada mode yang sedang aktif. Password database dan password akun aplikasi berbeda. |
 | `401 UNAUTHORIZED` setelah login | Kirim header Bearer, cek masa berlaku JWT, lalu login lagi jika sudah logout atau server dummy restart. |
 | Berhasil di `curl`, tetapi browser menolak CORS | Cocokkan protokol, domain dan port origin frontend dengan `FRONTEND_URL`, lalu restart atau deploy ulang. |
-| Render gagal menemukan `package.json` | Pastikan Root Directory `backend` dan `backend/package-lock.json` ada di GitHub. |
-| Health berhasil tetapi login menghasilkan `500` | Periksa log server, variabel lingkungan pada layanan yang berjalan, koneksi Supabase dan tabel hasil migrasi. |
+| Vercel gagal mendeteksi Express atau `/api/health` menghasilkan `404` | Periksa Root Directory `backend`, preset Express dan domain deployment produksi. Pastikan Build Command dan Output Directory memakai nilai default. |
+| Health berhasil tetapi login menghasilkan `500` | Periksa **Logs** di Vercel, variabel Production, URI Transaction pooler port `6543`, `DB_SSL=true` dan tabel hasil migrasi. |
 
 ## Struktur backend
 
