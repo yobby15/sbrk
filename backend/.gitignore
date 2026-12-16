@@ -1,4 +1,3 @@
 .env
 node_modules
-/plan/*
-!/plan/PLAN_BACKEND.md
+/plan/
