@@ -1,24 +1,26 @@
 import { Icon } from './Icons'
+import type { Page } from '../types'
 
-interface Props { admin: boolean; page: string; onNavigate: (page: string) => void; onLogout: () => void }
+interface Props { admin: boolean; page: Page; onNavigate: (page: Page) => void; onLogout: () => void }
 export default function Sidebar({ admin, page, onNavigate, onLogout }: Props) {
-  const nav = (target: string, icon: string, label: string, active: boolean) => (
-    <button key={target} onClick={() => onNavigate(target)} className={`flex items-center gap-2 rounded-lg px-2 py-3 text-left text-sm font-semibold transition-colors ${active ? 'bg-primary text-white' : 'text-navy hover:bg-tint'}`}>
-      <Icon name={icon} className="h-[18px] w-[18px]" />{label}
+  const nav = (target: Page, icon: string, label: string) => (
+    <button key={target} aria-current={page === target ? 'page' : undefined} onClick={() => onNavigate(target)}
+      className={`flex items-center justify-center gap-1 rounded-lg px-1 py-3 text-xs font-semibold transition-colors sm:gap-2 sm:px-2 sm:text-sm md:justify-start ${page === target ? 'bg-primary text-white' : 'text-navy hover:bg-tint'}`}>
+      <Icon name={icon} className="hidden size-[18px] min-[360px]:block" />{label}
     </button>
   )
-  return <aside className="border-r border-line bg-white px-4 py-6 md:px-4 md:py-10">
-    <nav className="flex h-full flex-row flex-wrap items-center gap-3 md:sticky md:top-10 md:h-[calc(100vh-70px)] md:flex-col md:items-stretch">
-      <div className="mb-1 h-10 w-[150px] shrink-0 overflow-hidden md:mb-5 md:h-12 md:w-full"><img src="/assets/logo.png" alt="SBRK" className="h-full w-full object-contain object-left" /></div>
+  return <aside className="border-b border-line bg-white px-4 py-3 md:border-r md:border-b-0 md:py-10">
+    <nav className="grid grid-cols-2 gap-2 md:sticky md:top-10 md:flex md:h-[calc(100vh-70px)] md:flex-col md:gap-3">
+      <div className="h-10 shrink-0 overflow-hidden md:mb-5 md:h-12"><img src="/assets/logo.png" alt="SBRK" className="h-full w-full object-contain object-left" /></div>
       <small className="hidden text-sm font-medium text-muted md:block">Menu</small>
       {admin ? <>
-        {nav('admin', page === 'student-form' ? 'bnav_off' : 'bnav', 'Kelola Ruangan', page !== 'student-form')}
-        {nav('student-form', page === 'student-form' ? 'person' : 'person_off', 'Tambah Mahasiswa', page === 'student-form')}
+        {nav('admin', page === 'admin' ? 'bnav' : 'bnav_off', 'Kelola Ruangan')}
+        {nav('students', page === 'students' ? 'person' : 'person_off', 'Kelola Mahasiswa')}
       </> : <>
-        {nav('catalog', page === 'catalog' || page === 'book' || page === 'done' ? 'grid_on' : 'grid', 'Katalog ruang', page !== 'history')}
-        {nav('history', page === 'history' ? 'history_on' : 'history', 'Riwayat', page === 'history')}
+        {nav('catalog', page === 'catalog' ? 'grid_on' : 'grid', 'Katalog ruang')}
+        {nav('history', page === 'history' ? 'history_on' : 'history', 'Riwayat')}
       </>}
-      <button onClick={onLogout} className="ml-auto flex items-center gap-2 rounded-lg bg-danger px-3 py-3 text-sm font-semibold text-white transition hover:bg-red-700 md:mt-auto md:ml-0"><Icon name="logout" />Keluar</button>
+      <button onClick={onLogout} className="col-start-2 row-start-1 flex items-center justify-self-end gap-2 rounded-lg bg-danger px-3 py-2 text-sm font-semibold text-white transition hover:bg-red-700 md:mt-auto md:py-3"><Icon name="logout" />Keluar</button>
     </nav>
   </aside>
 }

@@ -29,11 +29,26 @@ Tanpa `backend/.env`, mode dummy memuat akun berikut:
 | Mahasiswa | `sairi_mhs` | `Mahasiswa#12345` |
 | Mahasiswa | `husaini_mhs` | `Mahasiswa#12345` |
 
-Login menerima username atau NIM 11 digit. Hanya admin yang dapat mendaftarkan mahasiswa baru
-(menu **Tambah Mahasiswa**). Data mode dummy hilang saat backend dimulai ulang, sehingga Anda perlu login lagi.
+Login menerima username atau NIM 11 digit. Data mode dummy hilang saat backend dimulai ulang, sehingga Anda perlu login lagi.
+
+## Fitur
+
+- **Kelola Mahasiswa** (admin): cari nama, NIM atau username, tambah akun, ubah nama, NIM
+  atau password, serta hapus akun. Kosongkan password saat mengedit untuk mempertahankannya.
+  Perubahan NIM atau password membuat mahasiswa perlu login kembali.
+- **Kelola Ruangan** (admin): cari, tambah, edit, aktifkan, nonaktifkan atau hapus ruangan.
+  Akun mahasiswa dan ruangan dengan riwayat pemesanan tidak dapat dihapus.
+- **Katalog ruang**: buka **Detail & jadwal** untuk melihat slot terisi per tanggal.
+  Cari ruang berdasarkan tanggal, jam (WIB), kode/nama/gedung, kapasitas minimum dan
+  fasilitas. Pesanan harus dimulai di masa depan, maksimal 2 jam, dengan keperluan 5–255 karakter.
+- **Riwayat**: filter berdasarkan status dan rentang tanggal, buka detail pemesanan
+  atau batalkan pemesanan aktif sebelum jam mulai.
+
+## Backend Vercel
 
 Untuk memakai API di Vercel, salin `.env.example` menjadi `.env` lalu isi
 `VITE_API_URL=https://sbrk-backend.vercel.app/api`, dan jalankan ulang `npm run dev`.
+Gunakan versi backend yang menyertakan endpoint `/api/mahasiswa` untuk menu Kelola Mahasiswa.
 
 ## Build
 

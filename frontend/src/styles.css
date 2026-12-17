@@ -13,15 +13,26 @@
 :root { font-family: "Poppins", system-ui, sans-serif; color: #0f172a; background: #f3f6fb; font-synthesis: none; text-rendering: optimizeLegibility; }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; }
-button, input, textarea, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .55; }
 input, select, textarea { outline-color: #2563eb; }
-.dialog-backdrop { background: #000a; }
+dialog::backdrop { background: #0f172a80; }
+body:has(dialog[open]) { overflow: hidden; }
 
-
-/* Keep action-button labels visible even if utility styles are overridden. */
-button[data-variant="primary"],
-button[data-variant="danger"] { color: #fff !important; }
-button[data-variant="line"] { color: #2563eb !important; }
-button[data-variant="plain"] { color: #0f172a !important; }
+@layer components {
+  .panel {
+    @apply rounded-[20px] bg-white p-5 shadow-[0_6px_40px_#94a3b833] md:p-7;
+  }
+  .field {
+    @apply grid min-w-0 content-start gap-2 text-sm font-semibold text-navy;
+  }
+  .control {
+    @apply min-h-12 w-full min-w-0 rounded-[10px] border border-line bg-white px-3 py-2 text-sm font-normal text-ink focus:border-primary;
+  }
+  .text-action {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-sm font-semibold text-primary hover:bg-tint;
+  }
+  .danger-action {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-sm font-semibold text-danger hover:bg-red-50;
+  }
+}

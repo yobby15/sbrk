@@ -3,7 +3,7 @@ import { errorText } from '../services/api'
 
 // Memuat data dari API. Kirim null bila data belum dibutuhkan.
 export function useLoad<T>(load: (() => Promise<T>) | null, deps: unknown[]) {
-  const [state, setState] = useState<{ data?: T; loading: boolean; error: string }>({ loading: false, error: '' })
+  const [state, setState] = useState<{ data?: T; loading: boolean; error: string }>({ loading: !!load, error: '' })
   const [tick, setTick] = useState(0)
   useEffect(() => {
     if (!load) { setState({ loading: false, error: '' }); return }

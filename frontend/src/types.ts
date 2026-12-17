@@ -1,4 +1,5 @@
 export type Role = 'USER' | 'ADMIN'
+export type Page = 'catalog' | 'history' | 'admin' | 'students'
 export interface User { user_id: number; username: string; nama: string; peran: Role }
 export interface LoginResult { token: string; pengguna: User }
 
@@ -12,6 +13,13 @@ export interface Room extends RoomInput {
 }
 
 export interface TimeWindow { tanggal: string; jam_mulai: string; jam_selesai: string }
+export interface RoomFilters { q: string; kapasitas_min: string; fasilitas: string[] }
+export interface RoomSearch { time: TimeWindow; filters: RoomFilters }
+export interface RoomSchedule {
+  ruang_id: number
+  tanggal: string
+  slot_terisi: Pick<TimeWindow, 'jam_mulai' | 'jam_selesai'>[]
+}
 export interface BookingInput extends TimeWindow { ruang_id: number; keperluan: string }
 export type BookingStatus = 'AKTIF' | 'SELESAI' | 'DIBATALKAN'
 export interface Booking extends BookingInput {
@@ -21,6 +29,7 @@ export interface Booking extends BookingInput {
   created_at: string; cancelled_at: string | null
 }
 export type HistoryFilter = 'semua' | 'aktif' | 'selesai' | 'dibatalkan'
+export interface HistoryQuery { status: HistoryFilter; dari: string; sampai: string }
 
 export interface FieldError { field: string; message: string }
 export interface ApiErrorBody { message: string; code: string; details?: FieldError[] }

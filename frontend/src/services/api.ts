@@ -1,6 +1,9 @@
-import type { ApiErrorBody, Booking, BookingInput, FieldError, HistoryFilter, LoginResult, NewStudent, Room, RoomInput, TimeWindow, User } from '../types'
+import type {
+  ApiErrorBody, Booking, BookingInput, FieldError, HistoryQuery, LoginResult,
+  NewStudent, Room, RoomFilters, RoomInput, RoomSchedule, RoomSearch, User,
+} from '../types'
 
-const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:4000/api'
+const BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:4000/api').replace(/\/+$/, '')
 const TOKEN_KEY = 'sbrk_token'
 
 export const session = {
@@ -44,8 +47,8 @@ async function request<T>(path: string, method = 'GET', body?: unknown): Promise
   if (response.status === 204) return undefined as T
 
   const payload = await response.json().catch(() => null)
-  if (!response.ok) {
-    const error = new ApiError(response.status, payload ?? { code: 'INTERNAL_ERROR', message: 'Terjadi kesalahan pada server.' })
+  if (!response.ok || !payload) {
+    const error = new ApiError(response.status, payload?.message ? payload : { code: 'INTERNAL_ERROR', message: 'Terjadi kesalahan pada server.' })
     // Hanya sesi yang tidak valid; INVALID_CREDENTIALS saat login tidak termasuk.
     // Respons terlambat dari token lama diabaikan.
     if (error.code === 'UNAUTHORIZED' && token && token === session.get()) {
@@ -57,18 +60,38 @@ async function request<T>(path: string, method = 'GET', body?: unknown): Promise
   return payload as T
 }
 
-const data = <T>(promise: Promise<{ data: T }>) => promise.then(result => result.data)
+const data = <T>(path: string, method?: string, body?: unknown) =>
+  request<{ data: T }>(path, method, body).then(result => result.data)
+
+function query(values: Record<string, string | string[]>) {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(values)) {
+    const text = Array.isArray(value) ? value.join(',') : value.trim()
+    if (text) params.set(key, text)
+  }
+  return params.size ? `?${params}` : ''
+}
 
 export const api = {
-  login: (username: string, password: string) => data(request<{ data: LoginResult }>('/auth/login', 'POST', { username, password })),
+  health: () => request<{ status: 'ok' }>('/health'),
+  login: (username: string, password: string) => data<LoginResult>('/auth/login', 'POST', { username, password }),
   logout: () => request<void>('/auth/logout', 'POST'),
-  registerStudent: (input: NewStudent) => data(request<{ data: User }>('/auth/register', 'POST', input)),
-  me: () => data(request<{ data: User }>('/auth/me')),
-  allRooms: () => data(request<{ data: Room[] }>('/ruangan?termasuk_nonaktif=true')),
-  availableRooms: (window: TimeWindow) => data(request<{ data: Room[] }>(`/ruangan/tersedia?${new URLSearchParams({ ...window })}`)),
-  createRoom: (input: RoomInput) => data(request<{ data: Room }>('/ruangan', 'POST', input)),
-  updateRoom: (id: number, changes: Partial<RoomInput>) => data(request<{ data: Room }>(`/ruangan/${id}`, 'PATCH', changes)),
-  bookings: (status: HistoryFilter) => data(request<{ data: Booking[] }>(`/pemesanan?status=${status}`)),
-  createBooking: (input: BookingInput) => data(request<{ data: Booking }>('/pemesanan', 'POST', input)),
-  cancelBooking: (id: number) => data(request<{ data: Booking }>(`/pemesanan/${id}/batal`, 'PATCH')),
+  me: () => data<User>('/auth/me'),
+  registerStudent: (input: NewStudent) => data<User>('/auth/register', 'POST', input),
+  students: () => data<User[]>('/mahasiswa'),
+  updateStudent: (id: number, changes: Partial<NewStudent>) => data<User>(`/mahasiswa/${id}`, 'PATCH', changes),
+  deleteStudent: (id: number) => data<{ user_id: number; dihapus: boolean }>(`/mahasiswa/${id}`, 'DELETE'),
+  rooms: (filters?: RoomFilters, includeInactive = false) =>
+    data<Room[]>('/ruangan' + query({ ...filters, termasuk_nonaktif: includeInactive ? 'true' : '' })),
+  availableRooms: ({ time, filters }: RoomSearch) =>
+    data<Room[]>('/ruangan/tersedia' + query({ ...time, ...filters })),
+  room: (id: number) => data<Room>(`/ruangan/${id}`),
+  schedule: (id: number, tanggal: string) => data<RoomSchedule>(`/ruangan/${id}/jadwal` + query({ tanggal })),
+  createRoom: (input: RoomInput) => data<Room>('/ruangan', 'POST', input),
+  updateRoom: (id: number, changes: Partial<RoomInput>) => data<Room>(`/ruangan/${id}`, 'PATCH', changes),
+  deleteRoom: (id: number) => data<{ ruang_id: number; dihapus: boolean }>(`/ruangan/${id}`, 'DELETE'),
+  bookings: (filters: HistoryQuery) => data<Booking[]>('/pemesanan' + query({ ...filters })),
+  booking: (id: number) => data<Booking>(`/pemesanan/${id}`),
+  createBooking: (input: BookingInput) => data<Booking>('/pemesanan', 'POST', input),
+  cancelBooking: (id: number) => data<Booking>(`/pemesanan/${id}/batal`, 'PATCH'),
 }
