@@ -4,7 +4,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import authRoutes from '../modules/auth/auth.routes.js';
 import mahasiswaRoutes from '../modules/auth/mahasiswa.routes.js';
 import * as pemesananController from '../modules/pemesanan/pemesanan.controller.js';
-import pemesananRoutes from '../modules/pemesanan/pemesanan.routes.js';
+import pemesananRoutes, { adminRoutes as adminPemesananRoutes } from '../modules/pemesanan/pemesanan.routes.js';
 import ruanganRoutes from '../modules/ruangan/ruangan.routes.js';
 
 const router = Router();
@@ -20,5 +20,6 @@ router.get('/ruangan/:id/jadwal', authenticate, asyncHandler(pemesananController
 router.use('/ruangan', ruanganRoutes);
 
 router.use('/pemesanan', pemesananRoutes);
+router.use('/admin/pemesanan', adminPemesananRoutes);
 
 export default router;

@@ -220,6 +220,10 @@ sertakan `Authorization: Bearer <token>` dari `data.token` hasil login.
 | POST | `/pemesanan` | Login | `201` Detail dan kode booking |
 | GET | `/pemesanan/:id` | Pemilik | `200` Detail pemesanan |
 | PATCH | `/pemesanan/:id/batal` | Pemilik | `200` Pemesanan yang dibatalkan |
+| GET | `/admin/pemesanan` | ADMIN | `200` Daftar pemesanan mahasiswa dan identitas pemesan |
+| GET | `/admin/pemesanan/baru` | ADMIN | `200` Jumlah pemesanan aktif mahasiswa setelah ID tertentu |
+| PATCH | `/admin/pemesanan/:id/batal` | ADMIN | `200` Pemesanan mahasiswa yang dibatalkan |
+| DELETE | `/admin/pemesanan/:id` | ADMIN | `200` ID pemesanan dan `dihapus: true` |
 
 `Login` mencakup `USER` dan `ADMIN`. Gunakan `user_id`, `ruang_id` atau `booking_id`
 sebagai `:id`, bukan kode ruang atau kode booking. Respons sukses umumnya
@@ -307,14 +311,32 @@ riwayat pemesanan karena ruang tersebut tidak dapat dihapus.
   dihitung lintas ruang dan tanggal. Admin tidak terkena kuota ini.
   Pembatalan atau berlalunya jam selesai membebaskan kuota.
 - `POST /pemesanan` menghasilkan `booking_id` dan `kode_booking` unik
-  berformat `SBRK-YYYYMMDD-XXXXXX`. Hanya pemilik yang dapat membatalkan
-  pemesanan aktif **sebelum jam mulai**. Slot langsung tersedia kembali.
+  berformat `SBRK-YYYYMMDD-XXXXXX`. `PATCH /pemesanan/:id/batal` hanya
+  untuk pemilik. Pembatalan harus dilakukan **sebelum jam mulai**.
 - `GET /pemesanan?status=aktif&dari=2026-12-01&sampai=2026-12-31` memfilter
   riwayat sendiri, termasuk kedua tanggal batas, dari yang terbaru. Semua
   filter opsional. Nilai `status`: `semua` (bawaan), `aktif`, `selesai`, `dibatalkan`.
 - Untuk tampilan, gunakan `status_tampil` (`AKTIF`, `SELESAI`, `DIBATALKAN`).
   `SELESAI` dihitung dari jam selesai; `status` di database tetap `AKTIF`
-  jika pemesanan tidak dibatalkan. Admin juga hanya dapat melihat riwayat sendiri.
+  jika pemesanan tidak dibatalkan. Rute `/pemesanan` selalu bersifat pribadi.
+
+### Kelola pemesanan mahasiswa (ADMIN)
+
+- `GET /admin/pemesanan` mendukung filter `status`, `dari`, `sampai` yang sama
+  dengan riwayat pribadi. Hasil diurutkan berdasarkan `booking_id` terbaru.
+  Setiap pemesanan memuat `pemesan.nama` dan `pemesan.username` (NIM atau
+  username lama). Pemesanan akun admin tidak termasuk.
+- `GET /admin/pemesanan/baru?setelah=42` mengembalikan `data.total` untuk
+  pemesanan mahasiswa yang masih aktif dengan `booking_id > 42`. Nilai
+  `setelah` bawaan adalah `0`.
+- `PATCH /admin/pemesanan/:id/batal` tanpa body membatalkan pemesanan
+  mahasiswa yang aktif dan belum dimulai. Slot dan kuota langsung tersedia
+  kembali. Riwayat tetap tersimpan dengan status `DIBATALKAN` dan waktu
+  `cancelled_at`. Pembatalan ulang atau setelah jam mulai menghasilkan `409`.
+- `DELETE /admin/pemesanan/:id` menghapus permanen pemesanan dari daftar admin
+  dan riwayat mahasiswa jika `status_tampil` adalah `DIBATALKAN` atau `SELESAI`.
+  Pemesanan yang belum dimulai harus dibatalkan dahulu. Pemesanan yang sedang
+  berlangsung baru dapat dihapus setelah jam selesai.
 
 ### Respons kesalahan
 
@@ -340,6 +362,7 @@ kesalahan per field bila tersedia.
 | 409 | `ROOM_INACTIVE`, `ROOM_HAS_BOOKINGS` | Pilih ruang aktif atau nonaktifkan ruang yang memiliki riwayat. |
 | 409 | `BOOKING_CONFLICT`, `BOOKING_QUOTA_EXCEEDED` | Cari slot lain atau periksa kuota aktif. |
 | 409 | `BOOKING_NOT_ACTIVE`, `BOOKING_ALREADY_STARTED` | Muat ulang status; pemesanan tidak bisa dibatalkan. |
+| 409 | `BOOKING_STILL_ACTIVE` | Hanya pemesanan selesai atau dibatalkan yang dapat dihapus. |
 | 500 | `INTERNAL_ERROR`, `BOOKING_CODE_UNAVAILABLE` | Periksa log server dan koneksi database. |
 
 ## Uji API dari terminal

@@ -20,6 +20,26 @@ export async function list(req, res) {
   res.json({ data, meta: { total: data.length } });
 }
 
+export async function listStudentBookings(req, res) {
+  const data = await pemesananService.listStudentBookings(req.query);
+  res.json({ data, meta: { total: data.length } });
+}
+
+export async function newBookings(req, res) {
+  const total = await pemesananService.countNewBookings(req.query.setelah);
+  res.json({ data: { total } });
+}
+
+export async function cancelStudentBooking(req, res) {
+  const data = await pemesananService.cancelBooking(req.params.id, req.user, { asAdmin: true });
+  res.json({ data });
+}
+
+export async function deleteStudentBooking(req, res) {
+  const data = await pemesananService.deleteStudentBooking(req.params.id);
+  res.json({ data });
+}
+
 export async function detail(req, res) {
   const data = await pemesananService.getBooking(req.params.id, req.user);
   res.json({ data });

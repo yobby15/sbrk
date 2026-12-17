@@ -6,19 +6,21 @@ export { withTransaction } from '../../config/db.js';
 const ACTIVE_BOOKING = `p.status = 'AKTIF'
   AND (p.tanggal + p.jam_selesai) >= (now() AT TIME ZONE 'Asia/Jakarta')`;
 
-const BOOKING_SELECT = `
-  SELECT p.booking_id, p.kode_booking, p.user_id, p.ruang_id,
-         r.kode_ruang, r.nama_ruang, r.gedung, r.lantai,
-         p.tanggal, p.jam_mulai, p.jam_selesai, p.keperluan,
-         p.status, p.created_at, p.cancelled_at,
-         CASE
-           WHEN p.status = 'DIBATALKAN' THEN 'DIBATALKAN'
-           WHEN (p.tanggal + p.jam_selesai) < (now() AT TIME ZONE 'Asia/Jakarta') THEN 'SELESAI'
-           ELSE 'AKTIF'
-         END AS status_tampil
+const BOOKING_FIELDS = `
+  p.booking_id, p.kode_booking, p.user_id, p.ruang_id,
+  r.kode_ruang, r.nama_ruang, r.gedung, r.lantai,
+  p.tanggal, p.jam_mulai, p.jam_selesai, p.keperluan,
+  p.status, p.created_at, p.cancelled_at,
+  CASE
+    WHEN p.status = 'DIBATALKAN' THEN 'DIBATALKAN'
+    WHEN (p.tanggal + p.jam_selesai) < (now() AT TIME ZONE 'Asia/Jakarta') THEN 'SELESAI'
+    ELSE 'AKTIF'
+  END AS status_tampil`;
+const BOOKING_FROM = `
   FROM pemesanan p
   JOIN ruangan r ON r.ruang_id = p.ruang_id
 `;
+const BOOKING_SELECT = `SELECT ${BOOKING_FIELDS} ${BOOKING_FROM}`;
 
 export async function lockRoomDate(client, ruangId, tanggal) {
   // Menyerialkan request pada ruang dan tanggal yang sama.
@@ -87,9 +89,8 @@ export async function insert(client, booking) {
   return rows[0];
 }
 
-export async function findByUser(userId, { status, dari, sampai }) {
-  const params = [userId];
-  const where = ['p.user_id = $1'];
+function bookingFilters({ status, dari, sampai }, params) {
+  const where = [];
 
   if (status === 'dibatalkan') {
     where.push("p.status = 'DIBATALKAN'");
@@ -111,6 +112,12 @@ export async function findByUser(userId, { status, dari, sampai }) {
     where.push(`p.tanggal <= $${params.length}::date`);
   }
 
+  return where;
+}
+
+export async function findByUser(userId, filters) {
+  const params = [userId];
+  const where = ['p.user_id = $1', ...bookingFilters(filters, params)];
   const { rows } = await query(
     `${BOOKING_SELECT}
      WHERE ${where.join(' AND ')}
@@ -119,6 +126,31 @@ export async function findByUser(userId, { status, dari, sampai }) {
   );
 
   return rows;
+}
+
+export async function findStudentBookings(filters) {
+  const params = [];
+  const where = ["u.peran = 'USER'", ...bookingFilters(filters, params)];
+  const { rows } = await query(
+    `SELECT ${BOOKING_FIELDS}, u.nama, u.username
+     ${BOOKING_FROM}
+     JOIN pengguna u ON u.user_id = p.user_id
+     WHERE ${where.join(' AND ')}
+     ORDER BY p.booking_id DESC`,
+    params,
+  );
+  return rows;
+}
+
+export async function countNewBookings(after) {
+  const { rows } = await query(
+    `SELECT COUNT(*)::int AS total
+     FROM pemesanan p
+     JOIN pengguna u ON u.user_id = p.user_id
+     WHERE u.peran = 'USER' AND p.booking_id > $1 AND ${ACTIVE_BOOKING}`,
+    [after],
+  );
+  return rows[0].total;
 }
 
 export async function findByIdForUser(bookingId, userId) {
@@ -134,13 +166,10 @@ export async function findByIdForUser(bookingId, userId) {
 
 export async function findForUpdate(client, bookingId) {
   const { rows } = await client.query(
-    `SELECT p.booking_id, p.kode_booking, p.user_id, p.ruang_id,
-            r.kode_ruang, r.nama_ruang, r.gedung, r.lantai,
-            p.tanggal, p.jam_mulai, p.jam_selesai, p.keperluan,
-            p.status, p.created_at, p.cancelled_at,
+    `SELECT ${BOOKING_FIELDS}, u.peran AS peran_pemesan,
             ((p.tanggal + p.jam_mulai) <= (now() AT TIME ZONE 'Asia/Jakarta')) AS sudah_mulai
-     FROM pemesanan p
-     JOIN ruangan r ON r.ruang_id = p.ruang_id
+     ${BOOKING_FROM}
+     JOIN pengguna u ON u.user_id = p.user_id
      WHERE p.booking_id = $1
      FOR UPDATE OF p`,
     [bookingId],
@@ -160,4 +189,8 @@ export async function cancel(client, bookingId) {
   );
 
   return rows[0];
+}
+
+export async function remove(client, bookingId) {
+  await client.query('DELETE FROM pemesanan WHERE booking_id = $1', [bookingId]);
 }

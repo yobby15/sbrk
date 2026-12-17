@@ -107,12 +107,19 @@ export function validateCreateBooking(body, now = new Date()) {
 
 export function validateBookingId(value) {
   const id = Number(value);
-  if (!Number.isInteger(id) || id <= 0) {
+  if (!Number.isSafeInteger(id) || id <= 0) {
     throw new ApiError(400, 'VALIDATION_ERROR', 'ID pemesanan tidak valid.', [
       { field: 'id', message: 'ID pemesanan harus bilangan bulat positif.' },
     ]);
   }
   return id;
+}
+
+export function validateBookingCursor(value = '0') {
+  if (typeof value !== 'string' || !/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Parameter setelah harus berupa ID pemesanan atau 0.');
+  }
+  return Number(value);
 }
 
 export function validateBookingListQuery(query = {}) {

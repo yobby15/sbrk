@@ -9,6 +9,7 @@ import { formatTime } from '../../utils/time.js';
 import { getRoom } from '../ruangan/ruangan.service.js';
 import { validateRoomListQuery } from '../ruangan/ruangan.validation.js';
 import {
+  validateBookingCursor,
   validateBookingId,
   validateBookingListQuery,
   validateBookingWindow,
@@ -141,6 +142,18 @@ export async function listBookings(queryParams, user) {
   return rows.map(serializeBooking);
 }
 
+export async function listStudentBookings(queryParams) {
+  const rows = await pemesananRepository.findStudentBookings(validateBookingListQuery(queryParams));
+  return rows.map((row) => ({
+    ...serializeBooking(row),
+    pemesan: { nama: row.nama, username: row.username },
+  }));
+}
+
+export async function countNewBookings(after) {
+  return pemesananRepository.countNewBookings(validateBookingCursor(after));
+}
+
 export async function getBooking(idParam, user) {
   const bookingId = validateBookingId(idParam);
   const row = await pemesananRepository.findByIdForUser(bookingId, user.user_id);
@@ -152,17 +165,39 @@ export async function getBooking(idParam, user) {
   return serializeBooking(row);
 }
 
-export async function cancelBooking(idParam, user) {
+async function lockBooking(client, bookingId, studentsOnly) {
+  const booking = await pemesananRepository.findForUpdate(client, bookingId);
+  if (!booking || (studentsOnly && booking.peran_pemesan !== 'USER')) {
+    throw new ApiError(404, 'BOOKING_NOT_FOUND', 'Pemesanan tidak ditemukan.');
+  }
+  return booking;
+}
+
+export async function deleteStudentBooking(idParam) {
   const bookingId = validateBookingId(idParam);
+  return pemesananRepository.withTransaction(async (client) => {
+    const booking = await lockBooking(client, bookingId, true);
+    if (!['DIBATALKAN', 'SELESAI'].includes(booking.status_tampil)) {
+      throw new ApiError(
+        409,
+        'BOOKING_STILL_ACTIVE',
+        'Hanya pemesanan yang sudah selesai atau dibatalkan yang dapat dihapus.',
+      );
+    }
+    await pemesananRepository.remove(client, bookingId);
+    return { booking_id: bookingId, dihapus: true };
+  });
+}
+
+export async function cancelBooking(idParam, user, { asAdmin = false } = {}) {
+  const bookingId = validateBookingId(idParam);
+  // Rute riwayat pribadi tetap hanya untuk pemilik, termasuk saat admin login.
+  const manageStudents = asAdmin && user.peran === 'ADMIN';
 
   return pemesananRepository.withTransaction(async (client) => {
-    const booking = await pemesananRepository.findForUpdate(client, bookingId);
+    const booking = await lockBooking(client, bookingId, manageStudents);
 
-    if (!booking) {
-      throw new ApiError(404, 'BOOKING_NOT_FOUND', 'Pemesanan tidak ditemukan.');
-    }
-
-    if (booking.user_id !== user.user_id) {
+    if (!manageStudents && booking.user_id !== user.user_id) {
       throw new ApiError(403, 'FORBIDDEN', 'Anda hanya dapat membatalkan pemesanan sendiri.');
     }
 

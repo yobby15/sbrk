@@ -182,6 +182,18 @@ function bookingDetails(booking, now = new Date()) {
   };
 }
 
+function filterBookings({ status, dari, sampai }, matchesOwner) {
+  const now = new Date();
+  return [...bookings.values()]
+    .filter((booking) =>
+      matchesOwner(booking.user_id) &&
+      (!dari || booking.tanggal >= dari) &&
+      (!sampai || booking.tanggal <= sampai),
+    )
+    .map((booking) => bookingDetails(booking, now))
+    .filter((booking) => status === 'semua' || booking.status_tampil.toLowerCase() === status);
+}
+
 export const pemesanan = {
   withTransaction: serializeWrite,
   lockRoomDate() {
@@ -219,21 +231,29 @@ export const pemesanan = {
     bookings.set(booking.booking_id, booking);
     return booking;
   },
-  findByUser(userId, { status, dari, sampai }) {
-    const now = new Date();
-    return [...bookings.values()]
-      .filter((booking) =>
-        booking.user_id === userId &&
-        (!dari || booking.tanggal >= dari) &&
-        (!sampai || booking.tanggal <= sampai),
-      )
-      .map((booking) => bookingDetails(booking, now))
-      .filter((booking) => status === 'semua' || booking.status_tampil.toLowerCase() === status)
+  findByUser(userId, filters) {
+    return filterBookings(filters, (id) => id === userId)
       .sort((a, b) =>
         b.tanggal.localeCompare(a.tanggal) ||
         timeToMinutes(b.jam_mulai) - timeToMinutes(a.jam_mulai) ||
         b.booking_id - a.booking_id,
       );
+  },
+  findStudentBookings(filters) {
+    const students = new Map(users.filter((u) => u.peran === 'USER').map((u) => [u.user_id, u]));
+    return filterBookings(filters, (id) => students.has(id))
+      .map((booking) => {
+        const { nama, username } = students.get(booking.user_id);
+        return { ...booking, nama, username };
+      })
+      .sort((a, b) => b.booking_id - a.booking_id);
+  },
+  countNewBookings(after) {
+    const now = new Date();
+    const students = new Set(users.filter((u) => u.peran === 'USER').map((u) => u.user_id));
+    return [...bookings.values()].filter((booking) =>
+      booking.booking_id > after && students.has(booking.user_id) && bookingStatus(booking, now) === 'AKTIF',
+    ).length;
   },
   findByIdForUser(bookingId, userId) {
     const booking = bookings.get(bookingId);
@@ -245,6 +265,7 @@ export const pemesanan = {
 
     return {
       ...bookingDetails(booking),
+      peran_pemesan: auth.findById(booking.user_id).peran,
       sudah_mulai: dateTimeInJakarta(booking.tanggal, booking.jam_mulai) <= new Date(),
     };
   },
@@ -255,5 +276,8 @@ export const pemesanan = {
     const changes = { booking_id: bookingId, status: 'DIBATALKAN', cancelled_at: new Date() };
     bookings.set(bookingId, { ...booking, ...changes });
     return changes;
+  },
+  remove(_transaction, bookingId) {
+    bookings.delete(bookingId);
   },
 };
