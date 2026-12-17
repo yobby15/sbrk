@@ -1,9 +1,12 @@
 # SBRK — Frontend
 
+**Vercel:** [Buka aplikasi (frontend)](https://sbrk-frontend.vercel.app/) ·
+[Cek status API (backend)](https://sbrk-backend.vercel.app/api/health)
+
 Antarmuka web desktop dan mobile untuk mahasiswa dan admin. Dibangun dengan
 React, TypeScript, Vite, dan Tailwind CSS v4, terhubung ke [REST API SBRK](../backend/README.md).
 
-[Panduan proyek](../README.md) · [Deploy di Vercel](#deploy-di-vercel) ·
+[Panduan proyek](../README.md) · [Akun uji](#akun-uji) · [Deploy di Vercel](#deploy-di-vercel) ·
 [Pemecahan masalah](#pemecahan-masalah)
 
 ## Konfigurasi API
@@ -50,7 +53,7 @@ tersimpan di database produksi.
 
 ## Akun uji
 
-Tanpa `backend/.env`, mode dummy memuat akun berikut:
+Mode dummy menggunakan akun berikut jika `SEED_*` di `backend/.env` tidak diubah:
 
 | Peran | Username | Password |
 |---|---|---|
@@ -58,7 +61,9 @@ Tanpa `backend/.env`, mode dummy memuat akun berikut:
 | Mahasiswa | `sairi_mhs` | `Mahasiswa#12345` |
 | Mahasiswa | `husaini_mhs` | `Mahasiswa#12345` |
 
-Login menerima username atau NIM 11 digit. Data mode dummy hilang saat backend dimulai ulang, sehingga Anda perlu login lagi.
+Login menerima username atau NIM 11 digit. Data dan sesi dummy hilang saat
+backend dimulai ulang. Di Vercel, akun di atas hanya bisa dipakai jika sudah
+terdaftar di database dengan username dan password yang sama.
 
 ## Fitur
 
@@ -90,7 +95,7 @@ untuk frontend. Gunakan repositori yang sama dengan proyek `sbrk-backend`.
 
 | Pengaturan | Nilai |
 |---|---|
-| Project Name | `sbrk-frontend` (contoh) |
+| Project Name | `sbrk-frontend` |
 | Production Branch | `main` |
 | Root Directory | `frontend` |
 | Framework Preset | `Vite` |
@@ -120,8 +125,8 @@ untuk **Production**. Contoh untuk mengizinkan frontend lokal dan online:
 FRONTEND_URL=http://localhost:5173,https://sbrk-frontend.vercel.app
 ```
 
-Ganti `https://sbrk-frontend.vercel.app` dengan origin produksi yang disalin
-pada langkah 2. Pertahankan origin lain yang masih dipakai dan pisahkan dengan
+Jika domain produksi berbeda, gunakan origin yang disalin pada langkah 2.
+Pertahankan origin lain yang masih dipakai dan pisahkan dengan
 koma. Setiap origin mencakup protokol dan domain, tanpa `/api` atau `/` di akhir.
 Simpan, lalu pilih **Deployments → Redeploy** di proyek **backend**.
 

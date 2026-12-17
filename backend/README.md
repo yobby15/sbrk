@@ -6,15 +6,15 @@ mahasiswa. API memakai Node.js (ESM), Express 5 dan PostgreSQL melalui `pg`.
 Supabase menyimpan data. Login SBRK menggunakan tabel `pengguna`, bcrypt dan JWT,
 terpisah dari akun dashboard maupun Supabase Auth.
 
-| Lingkungan | Base URL | Cek server |
-|---|---|---|
-| Vercel (produksi) | `https://sbrk-backend.vercel.app/api` | [Health Vercel](https://sbrk-backend.vercel.app/api/health) |
-| Lokal | `http://localhost:4000/api` | [Health lokal](http://localhost:4000/api/health) |
+| Lingkungan | Frontend | Base URL API | Backend |
+|---|---|---|---|
+| Vercel (produksi) | [Buka aplikasi](https://sbrk-frontend.vercel.app/) | `https://sbrk-backend.vercel.app/api` | [Cek status API](https://sbrk-backend.vercel.app/api/health) |
+| Lokal | [Buka aplikasi](http://localhost:5173/) | `http://localhost:4000/api` | [Cek status API](http://localhost:4000/api/health) |
 
 **Zona waktu:** WIB (`Asia/Jakarta`)
 
 [Integrasi frontend](#integrasi-frontend) · [Mulai cepat](#mulai-cepat) ·
-[Konfigurasi](#konfigurasi) · [Referensi API](#referensi-api) ·
+[Konfigurasi](#konfigurasi) · [Akun uji](#akun-uji) · [Referensi API](#referensi-api) ·
 [Uji API dari terminal](#uji-api-dari-terminal) · [Deploy di Vercel](#deploy-di-vercel) ·
 [Pemecahan masalah](#pemecahan-masalah)
 
@@ -180,14 +180,14 @@ npm run db:check
 
 ### Akun uji
 
-| Username bawaan | Peran | Pasangan variabel di `.env` |
-|---|---|---|
-| `admin_tu` | `ADMIN` | `SEED_ADMIN_USERNAME`, `SEED_ADMIN_PASSWORD` |
-| `sairi_mhs` | `USER` | `SEED_USER_USERNAME`, `SEED_USER_PASSWORD` |
-| `husaini_mhs` | `USER` | `SEED_USER_2_USERNAME`, `SEED_USER_2_PASSWORD` |
+| Peran | Username bawaan | Password bawaan | Pasangan variabel di `.env` |
+|---|---|---|---|
+| `ADMIN` | `admin_tu` | `Admin#12345` | `SEED_ADMIN_USERNAME`, `SEED_ADMIN_PASSWORD` |
+| `USER` | `sairi_mhs` | `Mahasiswa#12345` | `SEED_USER_USERNAME`, `SEED_USER_PASSWORD` |
+| `USER` | `husaini_mhs` | `Mahasiswa#12345` | `SEED_USER_2_USERNAME`, `SEED_USER_2_PASSWORD` |
 
-Password dummy bawaan tercantum di [`.env.example`](.env.example). Jika ada
-`SEED_*` di `.env`, mode dummy menggunakan nilai tersebut. Apit nilai yang
+Mode dummy dan `db:seed` menggunakan nilai bawaan di atas kecuali jika
+`SEED_*` diatur di `.env` (lihat [`.env.example`](.env.example)). Apit nilai yang
 mengandung `#` dengan tanda kutip agar tidak terpotong sebagai komentar.
 
 Di PostgreSQL, login memeriksa hash bcrypt yang tersimpan. Mengubah `SEED_*`

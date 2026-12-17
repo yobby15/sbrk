@@ -1,5 +1,8 @@
 # SBRK — Sistem Booking Ruang Kelas Mandiri
 
+**Vercel:** [Buka aplikasi (frontend)](https://sbrk-frontend.vercel.app/) ·
+[Cek status API (backend)](https://sbrk-backend.vercel.app/api/health)
+
 SBRK adalah aplikasi web responsif untuk mencari ruang kelas dan memesan jadwal
 dalam WIB (`Asia/Jakarta`). Mahasiswa dan admin masuk melalui halaman yang sama.
 
@@ -14,6 +17,18 @@ Data produksi disimpan di PostgreSQL melalui Supabase.
 
 - [Panduan frontend](frontend/README.md) — akun uji, fitur, build, dan deploy Vite.
 - [Panduan backend](backend/README.md) — konfigurasi Supabase, migrasi, API, dan deploy Express.
+
+## Akun uji
+
+| Peran | Username | Password |
+|---|---|---|
+| Admin | `admin_tu` | `Admin#12345` |
+| Mahasiswa | `sairi_mhs` | `Mahasiswa#12345` |
+| Mahasiswa | `husaini_mhs` | `Mahasiswa#12345` |
+
+Ini adalah akun bawaan mode dummy. Di [aplikasi Vercel](https://sbrk-frontend.vercel.app/),
+akun tersebut hanya bisa dipakai jika sudah dibuat di database dengan username
+dan password yang sama.
 
 ## Coba di komputer lokal
 
@@ -37,7 +52,7 @@ npm run dev
 ```
 
 Buka [http://localhost:5173](http://localhost:5173) dan masuk dengan
-[akun uji](frontend/README.md#akun-uji). Data dan sesi dummy hilang saat backend
+[akun uji](#akun-uji). Data dan sesi dummy hilang saat backend
 dimulai ulang. Status API tersedia di [localhost:4000/api/health](http://localhost:4000/api/health).
 
 Untuk memakai Supabase, ikuti [konfigurasi backend](backend/README.md#konfigurasi).
@@ -60,7 +75,7 @@ repositori sekali lagi untuk frontend.
 2. Di proyek **backend**, buka **Settings → Environment Variables**. Tambahkan
    origin frontend ke `FRONTEND_URL` untuk **Production** agar browser diizinkan
    mengakses API. Contoh: `http://localhost:5173,https://sbrk-frontend.vercel.app`.
-   Ganti domain contoh dengan domain sebenarnya, tanpa path atau `/` di akhir.
+   Jika memakai domain lain, sesuaikan alamat frontend tanpa path atau `/` di akhir.
 3. **Redeploy backend** setelah mengubah `FRONTEND_URL`. Cek
    [status API produksi](https://sbrk-backend.vercel.app/api/health), lalu
    login dari frontend dan buka katalog untuk memeriksa akses ke database.
