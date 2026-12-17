@@ -1,23 +1,52 @@
 # SBRK — Frontend
 
-React, TypeScript, Vite, dan Tailwind CSS v4, terhubung ke REST API di folder `../backend`.
+Antarmuka web desktop dan mobile untuk mahasiswa dan admin. Dibangun dengan
+React, TypeScript, Vite, dan Tailwind CSS v4, terhubung ke [REST API SBRK](../backend/README.md).
 
-## Menjalankan (dua terminal)
+[Panduan proyek](../README.md) · [Deploy di Vercel](#deploy-di-vercel) ·
+[Pemecahan masalah](#pemecahan-masalah)
+
+## Konfigurasi API
+
+Frontend hanya membaca **`VITE_API_URL`**. Nilainya adalah alamat backend
+hingga `/api`, tanpa `/health` atau `/auth/login`.
+
+| Backend tujuan | Nilai `VITE_API_URL` |
+|---|---|
+| Lokal (bawaan) | `http://localhost:4000/api` |
+| Vercel SBRK | `https://sbrk-backend.vercel.app/api` |
+
+Vite memasukkan nilai `VITE_*` ke JavaScript yang dapat dibaca browser.
+Simpan `DATABASE_URL`, `JWT_SECRET`, dan kredensial Supabase di backend saja.
+
+## Menjalankan secara lokal
+
+Gunakan Node.js 24 LTS dan npm. Jalankan perintah berikut dari direktori
+utama repositori di dua terminal:
 
 ```bash
 # Terminal 1
 cd backend
-npm install
+npm ci
 npm run dev:dummy   # tanpa database; untuk database asli: npm run dev
 
 # Terminal 2
 cd frontend
-npm install
+npm ci
 npm run dev         # http://localhost:5173
 ```
 
-Alamat API bawaan `http://localhost:4000/api`. Untuk mengubahnya, salin `.env.example` menjadi `.env`.
-Buka lewat `localhost`, bukan `127.0.0.1`, karena CORS backend hanya mengizinkan `FRONTEND_URL`.
+Buka [http://localhost:5173](http://localhost:5173). Untuk memakai backend
+Vercel dari komputer lokal, lewati terminal 1 dan isi `frontend/.env` berdasarkan
+[`.env.example`](.env.example) sebelum menjalankan Vite:
+
+```dotenv
+VITE_API_URL=https://sbrk-backend.vercel.app/api
+```
+
+Jalankan ulang `npm run dev` setelah mengubah `.env`. Pastikan `http://localhost:5173`
+ada di `FRONTEND_URL` backend tujuan. Perubahan data melalui API produksi
+tersimpan di database produksi.
 
 ## Akun uji
 
@@ -52,15 +81,78 @@ Login menerima username atau NIM 11 digit. Data mode dummy hilang saat backend d
 - **Riwayat**: filter berdasarkan status dan rentang tanggal, buka detail pemesanan
   atau batalkan pemesanan aktif sebelum jam mulai.
 
-## Backend Vercel
+## Deploy di Vercel
 
-Untuk memakai API di Vercel, salin `.env.example` menjadi `.env` lalu isi
-`VITE_API_URL=https://sbrk-backend.vercel.app/api`, dan jalankan ulang `npm run dev`.
-Gunakan versi backend yang menyertakan `/api/mahasiswa` dan `/api/admin/pemesanan`
-untuk menu pengelolaan mahasiswa dan pemesanan.
+### 1. Buat proyek frontend
+
+Di [Vercel](https://vercel.com/new), impor repositori SBRK sebagai proyek baru
+untuk frontend. Gunakan repositori yang sama dengan proyek `sbrk-backend`.
+
+| Pengaturan | Nilai |
+|---|---|
+| Project Name | `sbrk-frontend` (contoh) |
+| Production Branch | `main` |
+| Root Directory | `frontend` |
+| Framework Preset | `Vite` |
+| Node.js Version | `24.x` |
+| Install Command | `npm ci` |
+| Build Command | `npm run build` |
+| Output Directory | `dist` |
+
+### 2. Atur alamat API di proyek frontend
+
+Di **Environment Variables**, pilih **Production** dan tambahkan:
+
+| Key | Value |
+|---|---|
+| `VITE_API_URL` | `https://sbrk-backend.vercel.app/api` |
+
+Klik **Deploy**. Setelah status **Ready**, salin domain produksi dari
+**Settings → Domains**. Jika mengubah `VITE_API_URL` setelah deploy, pilih
+**Deployments → Redeploy** di proyek frontend agar Vite membuat build baru.
+
+### 3. Izinkan domain frontend di proyek backend
+
+Buka **sbrk-backend → Settings → Environment Variables**. Edit `FRONTEND_URL`
+untuk **Production**. Contoh untuk mengizinkan frontend lokal dan online:
+
+```dotenv
+FRONTEND_URL=http://localhost:5173,https://sbrk-frontend.vercel.app
+```
+
+Ganti `https://sbrk-frontend.vercel.app` dengan origin produksi yang disalin
+pada langkah 2. Pertahankan origin lain yang masih dipakai dan pisahkan dengan
+koma. Setiap origin mencakup protokol dan domain, tanpa `/api` atau `/` di akhir.
+Simpan, lalu pilih **Deployments → Redeploy** di proyek **backend**.
+
+Untuk **Preview**, atur `VITE_API_URL` juga pada lingkungan Preview frontend.
+Tambahkan origin preview yang dipakai ke `FRONTEND_URL` backend tujuan.
+Backend mencocokkan setiap origin secara persis.
+
+### 4. Verifikasi
+
+1. Buka [API health](https://sbrk-backend.vercel.app/api/health). Respons
+   yang diharapkan adalah `{"status":"ok"}`.
+2. Buka domain frontend, login, dan periksa daftar ruangan. Untuk akun admin,
+   buka juga **Kelola Mahasiswa** dan **Kelola Pemesanan**.
+3. Di browser, buka **DevTools → Network**. Pastikan permintaan memakai
+   domain backend dan awalan `/api` tepat satu kali.
+
+## Pemecahan masalah
+
+| Gejala | Solusi |
+|---|---|
+| Frontend online memanggil `localhost:4000` | Isi `VITE_API_URL` pada lingkungan yang sesuai, lalu redeploy frontend. |
+| Browser menolak akses karena CORS | Cocokkan origin di bilah alamat dengan `FRONTEND_URL`, termasuk `https://` dan port jika ada. Redeploy backend. |
+| `Endpoint tidak ditemukan` (`404`) | Periksa awalan `/api` dan commit produksi backend. Menu admin memerlukan `/api/mahasiswa` dan `/api/admin/pemesanan`. |
+| Endpoint admin mengembalikan `401` saat dibuka langsung | Endpoint memerlukan token. Login lewat aplikasi dengan akun admin. |
 
 ## Build
+
+Jalankan dari `frontend/`:
 
 ```bash
 npm run build
 ```
+
+Hasil build tersedia di `dist/`.
