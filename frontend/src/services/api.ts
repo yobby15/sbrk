@@ -1,6 +1,6 @@
 import type {
   ApiErrorBody, Booking, BookingInput, FieldError, HistoryQuery, LoginResult,
-  NewStudent, Room, RoomFilters, RoomInput, RoomSchedule, RoomSearch, User,
+  NewStudent, Room, RoomFilters, RoomInput, RoomSchedule, RoomSearch, StudentBooking, User,
 } from '../types'
 
 const BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:4000/api').replace(/\/+$/, '')
@@ -94,4 +94,8 @@ export const api = {
   booking: (id: number) => data<Booking>(`/pemesanan/${id}`),
   createBooking: (input: BookingInput) => data<Booking>('/pemesanan', 'POST', input),
   cancelBooking: (id: number) => data<Booking>(`/pemesanan/${id}/batal`, 'PATCH'),
+  studentBookings: (filters: HistoryQuery) => data<StudentBooking[]>('/admin/pemesanan' + query({ ...filters })),
+  newBookings: (after: number) => data<{ total: number }>(`/admin/pemesanan/baru?setelah=${after}`),
+  cancelStudentBooking: (id: number) => data<Booking>(`/admin/pemesanan/${id}/batal`, 'PATCH'),
+  deleteStudentBooking: (id: number) => data<{ booking_id: number; dihapus: boolean }>(`/admin/pemesanan/${id}`, 'DELETE'),
 }

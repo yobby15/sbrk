@@ -38,6 +38,14 @@ Login menerima username atau NIM 11 digit. Data mode dummy hilang saat backend d
   Perubahan NIM atau password membuat mahasiswa perlu login kembali.
 - **Kelola Ruangan** (admin): cari, tambah, edit, aktifkan, nonaktifkan atau hapus ruangan.
   Akun mahasiswa dan ruangan dengan riwayat pemesanan tidak dapat dihapus.
+- **Kelola Pemesanan** (admin): lihat pemesan, ruang, waktu, keperluan, dan status.
+  Cari nama, NIM, username, ruang, atau kode pemesanan dan filter menurut status
+  serta rentang tanggal. Pilih **Batalkan pemesanan** lalu **Ya, batalkan** untuk
+  membuka kembali slot sebelum jam mulai.
+  Untuk pesanan selesai atau dibatalkan, pilih **Hapus pemesanan** lalu
+  **Hapus permanen** untuk menghapusnya dari daftar admin dan riwayat mahasiswa.
+  Penanda pesanan baru diperiksa setiap 30 detik saat tab aktif. ID terbaru
+  disimpan per admin di browser saat halaman pertama tanpa filter ditampilkan.
 - **Katalog ruang**: buka **Detail & jadwal** untuk melihat slot terisi per tanggal.
   Cari ruang berdasarkan tanggal, jam (WIB), kode/nama/gedung, kapasitas minimum dan
   fasilitas. Pesanan harus dimulai di masa depan, maksimal 2 jam, dengan keperluan 5–255 karakter.
@@ -48,7 +56,8 @@ Login menerima username atau NIM 11 digit. Data mode dummy hilang saat backend d
 
 Untuk memakai API di Vercel, salin `.env.example` menjadi `.env` lalu isi
 `VITE_API_URL=https://sbrk-backend.vercel.app/api`, dan jalankan ulang `npm run dev`.
-Gunakan versi backend yang menyertakan endpoint `/api/mahasiswa` untuk menu Kelola Mahasiswa.
+Gunakan versi backend yang menyertakan `/api/mahasiswa` dan `/api/admin/pemesanan`
+untuk menu pengelolaan mahasiswa dan pemesanan.
 
 ## Build
 

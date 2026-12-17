@@ -1,5 +1,5 @@
 export type Role = 'USER' | 'ADMIN'
-export type Page = 'catalog' | 'history' | 'admin' | 'students'
+export type Page = 'catalog' | 'history' | 'admin' | 'students' | 'bookings'
 export interface User { user_id: number; username: string; nama: string; peran: Role }
 export interface LoginResult { token: string; pengguna: User }
 
@@ -27,6 +27,9 @@ export interface Booking extends BookingInput {
   kode_ruang: string; nama_ruang: string; gedung: string; lantai: string
   status: 'AKTIF' | 'DIBATALKAN'; status_tampil: BookingStatus
   created_at: string; cancelled_at: string | null
+}
+export interface StudentBooking extends Booking {
+  pemesan: Pick<User, 'nama' | 'username'>
 }
 export type HistoryFilter = 'semua' | 'aktif' | 'selesai' | 'dibatalkan'
 export interface HistoryQuery { status: HistoryFilter; dari: string; sampai: string }
