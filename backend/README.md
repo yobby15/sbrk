@@ -206,6 +206,9 @@ sertakan `Authorization: Bearer <token>` dari `data.token` hasil login.
 | POST | `/auth/register` | ADMIN | `201` Profil mahasiswa baru |
 | GET | `/auth/me` | Login | `200` Profil sendiri |
 | POST | `/auth/logout` | Login | `204` Tanpa body |
+| GET | `/mahasiswa` | ADMIN | `200` Daftar mahasiswa dan jumlah hasil |
+| PATCH | `/mahasiswa/:id` | ADMIN | `200` Profil mahasiswa setelah perubahan |
+| DELETE | `/mahasiswa/:id` | ADMIN | `200` ID mahasiswa dan `dihapus: true` |
 | GET | `/ruangan` | Login | `200` Katalog dan jumlah hasil |
 | GET | `/ruangan/tersedia` | Login | `200` Ruang tersedia pada rentang waktu |
 | GET | `/ruangan/:id` | Login | `200` Detail ruangan |
@@ -218,7 +221,7 @@ sertakan `Authorization: Bearer <token>` dari `data.token` hasil login.
 | GET | `/pemesanan/:id` | Pemilik | `200` Detail pemesanan |
 | PATCH | `/pemesanan/:id/batal` | Pemilik | `200` Pemesanan yang dibatalkan |
 
-`Login` mencakup `USER` dan `ADMIN`. Gunakan `ruang_id` atau `booking_id`
+`Login` mencakup `USER` dan `ADMIN`. Gunakan `user_id`, `ruang_id` atau `booking_id`
 sebagai `:id`, bukan kode ruang atau kode booking. Respons sukses umumnya
 berbentuk `{"data": ...}`. Daftar juga mengembalikan `meta.total`.
 
@@ -244,6 +247,18 @@ Hanya admin yang dapat memanggil `POST /auth/register`. Contoh body:
 
 Nama harus berisi 1–100 karakter dan password 6–72 karakter (maksimal 72 byte
 saat registrasi). Akun baru memakai NIM sebagai `username` dan peran `USER`.
+
+### Pengelolaan mahasiswa
+
+- `GET /mahasiswa` hanya mengembalikan `user_id`, `username`, `nama` dan
+  `peran` untuk akun `USER`. Akun uji lama bisa memiliki username non-NIM.
+- `PATCH /mahasiswa/:id` menerima satu atau beberapa field `nim`, `nama` dan
+  `password`, misalnya `{"nama":"Nama Baru"}`. Aturannya sama seperti registrasi.
+  Abaikan field password untuk mempertahankan password lama. Mengirim NIM atau
+  password membatalkan sesi mahasiswa yang lama.
+- `DELETE /mahasiswa/:id` menghapus akun tanpa riwayat pemesanan. Riwayat
+  termasuk pemesanan yang dibatalkan. Akun admin tidak dapat diubah atau
+  dihapus melalui endpoint ini.
 
 ### Katalog, jadwal dan pengelolaan ruangan
 
@@ -319,7 +334,8 @@ kesalahan per field bila tersedia.
 | 400 | `INVALID_JSON`, `VALIDATION_ERROR` | Periksa JSON dan `details`. |
 | 401 | `INVALID_CREDENTIALS`, `UNAUTHORIZED` | Periksa kredensial atau login kembali. |
 | 403 | `FORBIDDEN` | Periksa peran atau kepemilikan pemesanan. |
-| 404 | `NOT_FOUND`, `ROOM_NOT_FOUND`, `BOOKING_NOT_FOUND` | Periksa path dan ID. Detail pemesanan pengguna lain juga menghasilkan 404. |
+| 404 | `NOT_FOUND`, `ROOM_NOT_FOUND`, `BOOKING_NOT_FOUND`, `STUDENT_NOT_FOUND` | Periksa path dan ID. Detail pemesanan pengguna lain juga menghasilkan 404. |
+| 409 | `STUDENT_HAS_BOOKINGS` | Akun mahasiswa yang memiliki riwayat pemesanan tidak dapat dihapus. |
 | 409 | `NIM_DUPLIKAT`, `KODE_RUANG_DUPLIKAT`, `DUPLICATE_DATA` | Gunakan identitas atau kode yang belum terdaftar. |
 | 409 | `ROOM_INACTIVE`, `ROOM_HAS_BOOKINGS` | Pilih ruang aktif atau nonaktifkan ruang yang memiliki riwayat. |
 | 409 | `BOOKING_CONFLICT`, `BOOKING_QUOTA_EXCEEDED` | Cari slot lain atau periksa kuota aktif. |

@@ -57,20 +57,29 @@ export function validateLogin(body) {
   return { username, password };
 }
 
-export function validateRegistration(body) {
-  const source = asObject(body);
-  const errors = [];
-  const username = parseNim(source.nim, errors);
-  const password = parsePassword(source.password, errors);
-  const nama = typeof source.nama === 'string' ? source.nama.trim() : '';
-
+function parseStudentPassword(value, errors) {
+  const password = parsePassword(value, errors);
   // bcrypt hanya memakai 72 byte pertama, termasuk untuk teks multibyte.
   if (password.length <= 72 && Buffer.byteLength(password) > 72) {
     errors.push({ field: 'password', message: 'Password maksimal 72 byte.' });
   }
+  return password;
+}
+
+function parseStudentName(value, errors) {
+  const nama = typeof value === 'string' ? value.trim() : '';
   if (!nama || nama.length > 100) {
     errors.push({ field: 'nama', message: 'Nama harus 1-100 karakter.' });
   }
+  return nama;
+}
+
+export function validateRegistration(body) {
+  const source = asObject(body);
+  const errors = [];
+  const username = parseNim(source.nim, errors);
+  const password = parseStudentPassword(source.password, errors);
+  const nama = parseStudentName(source.nama, errors);
   if (source.peran !== undefined && source.peran !== 'USER') {
     errors.push({ field: 'peran', message: 'Akun mahasiswa hanya boleh memiliki peran USER.' });
   }
@@ -78,4 +87,29 @@ export function validateRegistration(body) {
     throw new ApiError(400, 'VALIDATION_ERROR', 'Data mahasiswa tidak valid.', errors);
   }
   return { username, nama, password };
+}
+
+export function validateStudentId(value) {
+  const id = Number(value);
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(id) || id < 1) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'ID mahasiswa tidak valid.');
+  }
+  return id;
+}
+
+export function validateStudentUpdate(body) {
+  const source = asObject(body);
+  const errors = [];
+  const changes = {};
+  const fields = Object.keys(source);
+  if (!fields.length || fields.some((field) => !['nim', 'nama', 'password'].includes(field))) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Hanya NIM, nama, dan password yang dapat diubah.');
+  }
+  if (source.nim !== undefined) changes.username = parseNim(source.nim, errors);
+  if (source.nama !== undefined) changes.nama = parseStudentName(source.nama, errors);
+  if (source.password !== undefined) changes.password = parseStudentPassword(source.password, errors);
+  if (errors.length) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Data mahasiswa tidak valid.', errors);
+  }
+  return changes;
 }

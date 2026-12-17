@@ -27,6 +27,44 @@ export async function registerStudent({ username, nama, password }) {
   return toPublicUser(user);
 }
 
+export async function listStudents() {
+  return (await authRepository.listStudents()).map(toPublicUser);
+}
+
+function studentNotFound() {
+  return new ApiError(404, 'STUDENT_NOT_FOUND', 'Mahasiswa tidak ditemukan.');
+}
+
+export async function updateStudent(userId, { password, ...changes }) {
+  if (password !== undefined) changes.password_hash = await hashPassword(password);
+  try {
+    const user = await authRepository.updateStudent(userId, changes);
+    if (!user) throw studentNotFound();
+    return toPublicUser(user);
+  } catch (error) {
+    if (error.code === '23505') {
+      throw new ApiError(409, 'NIM_DUPLIKAT', 'NIM sudah terdaftar.');
+    }
+    throw error;
+  }
+}
+
+export async function deleteStudent(userId) {
+  try {
+    if (!(await authRepository.deleteStudent(userId))) throw studentNotFound();
+    return { user_id: userId, dihapus: true };
+  } catch (error) {
+    if (error.code === '23503') {
+      throw new ApiError(
+        409,
+        'STUDENT_HAS_BOOKINGS',
+        'Mahasiswa ini memiliki riwayat pemesanan sehingga akunnya tidak dapat dihapus.',
+      );
+    }
+    throw error;
+  }
+}
+
 export async function login({ username, password }) {
   const user = await authRepository.findByUsername(username);
 

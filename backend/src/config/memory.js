@@ -4,10 +4,11 @@ import { dateTimeInJakarta, timeToMinutes } from '../utils/time.js';
 import { accounts, rooms } from './seedData.js';
 
 const users = [];
+let nextUserId = 1;
 function insertUser({ username, nama, peran, password_hash }) {
   if (users.some((user) => user.username === username)) return undefined;
   const user = {
-    user_id: users.length + 1,
+    user_id: nextUserId++,
     username,
     nama,
     peran,
@@ -37,7 +38,7 @@ const bookings = new Map();
 let nextRoomId = storedRooms.size + 1;
 let nextBookingId = 1;
 
-// Room writes and booking transactions share a queue so their checks and writes
+// Account, room and booking writes share a queue so their checks and writes
 // cannot interleave, even when the service awaits several repository calls.
 let pendingWrite = Promise.resolve();
 function serializeWrite(operation) {
@@ -48,7 +49,33 @@ function serializeWrite(operation) {
 
 export const auth = {
   createStudent(input) {
-    return insertUser({ ...input, peran: 'USER' });
+    return serializeWrite(() => insertUser({ ...input, peran: 'USER' }));
+  },
+  listStudents() {
+    return users.filter((user) => user.peran === 'USER')
+      .sort((a, b) => a.nama.localeCompare(b.nama) || a.username.localeCompare(b.username));
+  },
+  updateStudent(userId, changes) {
+    return serializeWrite(() => {
+      const student = users.find((user) => user.user_id === userId && user.peran === 'USER');
+      if (!student) return undefined;
+      if (users.some((user) => user !== student && user.username === changes.username)) {
+        throw Object.assign(new Error('NIM sudah terdaftar.'), { code: '23505' });
+      }
+      if (changes.username || changes.password_hash) student.token_version += 1;
+      return Object.assign(student, changes);
+    });
+  },
+  deleteStudent(userId) {
+    return serializeWrite(() => {
+      const index = users.findIndex((user) => user.user_id === userId && user.peran === 'USER');
+      if (index < 0) return false;
+      if ([...bookings.values()].some((booking) => booking.user_id === userId)) {
+        throw Object.assign(new Error('Mahasiswa memiliki riwayat pemesanan.'), { code: '23503' });
+      }
+      users.splice(index, 1);
+      return true;
+    });
   },
   findByUsername(username) {
     const user = users.find((entry) => entry.username === username);
